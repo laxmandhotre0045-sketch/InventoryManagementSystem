@@ -241,7 +241,7 @@ public class PurchaseServiceImpl implements PurchaseService {
             BigDecimal totalPrice = line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity()));
             totalAmount = totalAmount.add(totalPrice);
 
-            component.setQuantity(component.getQuantity() + line.getQuantity());
+            component.receiveStock(line.getQuantity());
             // The invoice is the authoritative cost, so it becomes the component's unit
             // price and the stock is valued at what was actually paid for it.
             component.setUnitPrice(line.getUnitPrice());
@@ -409,7 +409,7 @@ public class PurchaseServiceImpl implements PurchaseService {
             BigDecimal totalPrice = itemRequest.getUnitPrice().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
             totalAmount = totalAmount.add(totalPrice);
 
-            component.setQuantity(component.getQuantity() + itemRequest.getQuantity());
+            component.receiveStock(itemRequest.getQuantity());
             // Purchase price flows onto the component so the valuation reflects it.
             component.setUnitPrice(itemRequest.getUnitPrice());
             componentRepository.save(component);

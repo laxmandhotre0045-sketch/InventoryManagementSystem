@@ -90,6 +90,8 @@ public class SecurityConfig {
                         // Plain admins get 403 here, so they cannot create, edit, suspend
                         // or delete other admins, nor promote themselves.
                         .requestMatchers(api + "/users/**").hasRole("MASTER_ADMIN")
+                        // Renewing your own session: anyone signed in, whatever their role.
+                        .requestMatchers(HttpMethod.POST, api + "/auth/refresh").authenticated()
                         .requestMatchers(api + "/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

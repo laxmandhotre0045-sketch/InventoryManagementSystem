@@ -289,8 +289,11 @@ public class PurchaseBinService {
                             .createdBy(username)
                             .build());
                 }
-                if (d.archived && c.getStatus() == ComponentStatus.ARCHIVED) {
-                    c.setStatus(ComponentStatus.valueOf(d.previousStatus));
+                if (c.getStatus() == ComponentStatus.ARCHIVED) {
+                    // Back to how it was before the delete — and never left archived (hidden
+                    // from the list and search) while holding the stock just put back.
+                    ComponentStatus back = d.archived ? ComponentStatus.valueOf(d.previousStatus) : c.getStatus();
+                    c.setStatus(back == ComponentStatus.ARCHIVED && d.quantity > 0 ? ComponentStatus.ACTIVE : back);
                 }
                 componentRepository.save(c);
             }

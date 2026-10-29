@@ -45,7 +45,7 @@ public class InventoryTransactionServiceImpl implements InventoryTransactionServ
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + request.getComponentId()));
 
         // Increase component quantity
-        component.setQuantity(component.getQuantity() + request.getQuantity());
+        component.receiveStock(request.getQuantity());
         componentRepository.save(component);
 
         // Record transaction

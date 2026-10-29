@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login as loginApi } from '../api/authApi';
-import { setLogoutHandler } from '../api/axiosClient';
+import { renewSessionIfDue, setLogoutHandler, setTokenHandler } from '../api/axiosClient';
 
 const AuthContext = createContext(null);
 
@@ -31,6 +31,27 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     setLogoutHandler(logout);
   }, [logout]);
+
+  // Keep the session alive while someone is working, even on a screen that makes no
+  // requests for a while (filling in a long form). Checked at most once a minute.
+  useEffect(() => {
+    setTokenHandler((data) => {
+      setToken(data.token);
+      if (data.role) {
+        localStorage.setItem(STORAGE_KEYS.role, data.role);
+        setRole(data.role);
+      }
+    });
+    let last = 0;
+    const onActivity = () => {
+      if (Date.now() - last < 60000) return;
+      last = Date.now();
+      renewSessionIfDue();
+    };
+    const events = ['pointerdown', 'keydown', 'visibilitychange'];
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, onActivity));
+  }, []);
 
   const login = async (emailInput, password) => {
     const data = await loginApi(emailInput, password);

@@ -419,7 +419,18 @@ public class ComponentServiceImpl implements ComponentService {
                     // Separators are ignored on both sides, so "lm358", "16mhz" and "nulink"
                     // find "LM 358 DIP-8", "16 Mhz" and "Nu-Link".
                     String compact = "%" + word.replaceAll("[-_]", "") + "%";
+                    // Specifications too: the supplier part code, package and HSN read off
+                    // an invoice live there, and are what people type from a bag label.
+                    jakarta.persistence.criteria.Subquery<Long> specHit = query.subquery(Long.class);
+                    jakarta.persistence.criteria.Root<com.company.inventory.entity.ItemSpecification> sp =
+                            specHit.from(com.company.inventory.entity.ItemSpecification.class);
+                    specHit.select(sp.get("id")).where(
+                            cb.equal(sp.get("itemType"), com.company.inventory.entity.ItemSpecification.COMPONENT),
+                            cb.equal(sp.get("itemId"), root.get("id")),
+                            cb.or(cb.like(cb.lower(sp.get("specValue")), pattern),
+                                    cb.like(withoutSeparators(cb, sp.get("specValue")), compact)));
                     predicates.add(cb.or(
+                            cb.exists(specHit),
                             cb.like(withoutSeparators(cb, root.get("componentName")), compact),
                             cb.like(withoutSeparators(cb, root.get("value")), compact),
                             cb.like(withoutSeparators(cb, root.get("type")), compact),

@@ -48,6 +48,21 @@ public class AuthController {
         return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getRole().name(), user.getUsername()));
     }
 
+    /**
+     * A fresh token for someone still signed in. The app calls this while it is being used,
+     * so a session lasts as long as people keep working instead of ending a fixed hour after
+     * sign-in. The role is read again from the account, and a suspended account is refused.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(org.springframework.security.core.Authentication auth) {
+        User user = auth == null ? null : userRepository.findByEmail(auth.getName()).orElse(null);
+        if (user == null || !user.isEnabled()) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).build();
+        }
+        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        return ResponseEntity.ok(new AuthResponse(token, user.getEmail(), user.getRole().name(), user.getUsername()));
+    }
+
     @PostMapping("/register")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody AuthRequest request) {
