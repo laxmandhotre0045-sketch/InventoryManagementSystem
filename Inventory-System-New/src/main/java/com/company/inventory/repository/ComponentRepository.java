@@ -14,6 +14,8 @@ public interface ComponentRepository extends JpaRepository<ComponentItem, Long>,
 
     Optional<ComponentItem> findByComponentName(String componentName);
 
+    List<ComponentItem> findByCreatedAtBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
+
     /** Every component in a category, archived included — the delete guard's basis. */
     long countByCategoryId(Long categoryId);
 

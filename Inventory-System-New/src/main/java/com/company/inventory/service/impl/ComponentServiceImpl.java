@@ -40,6 +40,7 @@ public class ComponentServiceImpl implements ComponentService {
     private final com.company.inventory.service.ItemCodeGenerator itemCodeGenerator;
     private final ComponentCategoryService categoryService;
     private final ProjectStockService projectStockService;
+    private final InventoryActivityService activityService;
 
     public ComponentServiceImpl(ComponentRepository componentRepository, ComponentMapper componentMapper,
                                 InventoryTransactionRepository transactionRepository,
@@ -47,8 +48,10 @@ public class ComponentServiceImpl implements ComponentService {
                                 ProjectComponentUsageRepository projectComponentUsageRepository,
                                 com.company.inventory.service.ItemCodeGenerator itemCodeGenerator,
                                 ComponentCategoryService categoryService,
-                                ProjectStockService projectStockService) {
+                                ProjectStockService projectStockService,
+                                InventoryActivityService activityService) {
         this.projectStockService = projectStockService;
+        this.activityService = activityService;
         this.componentRepository = componentRepository;
         this.componentMapper = componentMapper;
         this.transactionRepository = transactionRepository;
@@ -96,16 +99,24 @@ public class ComponentServiceImpl implements ComponentService {
     public void deleteComponent(Long id) {
         ComponentItem existing = componentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + id));
+        boolean wasArchived = existing.getStatus() == ComponentStatus.ARCHIVED;
         existing.setStatus(ComponentStatus.ARCHIVED);
         componentRepository.save(existing);
+        if (!wasArchived) {
+            activityService.componentDeleted(existing);
+        }
     }
 
     @Override
     public void restoreComponent(Long id) {
         ComponentItem existing = componentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + id));
+        boolean wasArchived = existing.getStatus() == ComponentStatus.ARCHIVED;
         existing.setStatus(ComponentStatus.ACTIVE);
         componentRepository.save(existing);
+        if (wasArchived) {
+            activityService.componentRestored(existing);
+        }
     }
 
     @Override

@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui';
 import { colors } from '../theme/tokens';
 
 const reports = [
-  { title: 'Inventory Report', description: 'Full component list with quantities, units, and stock status.', icon: Boxes, tone: 'primary', to: '/components' },
+  { title: 'Inventory Report', description: 'Everything that happened in the inventory — stock in/out, purchases and components added or deleted — and who did it.', icon: Boxes, tone: 'primary', to: '/reports/inventory' },
   { title: 'Low Stock Report', description: 'Components at or below their minimum reorder threshold.', icon: AlertTriangle, tone: 'warning', to: '/components' },
   { title: 'Stock Movement', description: 'Complete history of stock-in and stock-out transactions.', icon: BarChart3, tone: 'info', to: '/inventory' },
   { title: 'Purchase Report', description: 'Purchase orders, invoices, and procurement spend over time.', icon: ShoppingCart, tone: 'success', to: '/purchases' },

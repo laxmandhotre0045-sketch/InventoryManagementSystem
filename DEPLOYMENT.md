@@ -288,6 +288,11 @@ Persistent data lives in Docker volumes: `mysql_data` (database) and `backend_up
   that only that invoice added are archived, not deleted, and a restore puts everything back.
   **No database change** — the bin copy is kept in the existing, previously unused `audit_logs`
   table (action `PURCHASE_BIN`), compressed.
+- **Inventory report (29 Oct):** Reports → Inventory Report is one timeline of everything that
+  happened — stock in/out, purchases recorded, deleted (listing every component on the invoice)
+  and restored, components added/deleted/restored — with who did it. Deleting a purchase or a
+  component also raises a bell notification. **No database change** — deletions and restores are
+  read from / written to the same `audit_logs` table; notifications use the existing `SYSTEM` type.
 - **Optional one-time data step:** components in the *Modules* category are really equipment.
   For each one, open it (Components page → click the name) → **Move to Equipment**. It shows a
   preview first, creates one equipment record per unit and archives the component (it is

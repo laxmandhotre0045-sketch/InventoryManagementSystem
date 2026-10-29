@@ -11,4 +11,7 @@ public interface InventoryTransactionRepository extends JpaRepository<InventoryT
 
 
     boolean existsByComponentId(Long componentId);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = "component")
+    java.util.List<InventoryTransaction> findByCreatedAtBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
 }

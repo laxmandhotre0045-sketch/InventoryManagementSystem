@@ -1,6 +1,6 @@
 package com.company.inventory.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 import com.company.inventory.entity.NotificationSeverity;
 import com.company.inventory.entity.NotificationType;
@@ -21,5 +21,6 @@ public class NotificationResponse {
     private String referenceType;
     private Long referenceId;
     private boolean read;
-    private LocalDateTime createdAt;
+    /** With its UTC offset, so the browser shows it in the viewer's own time ("just now", not "5h ago"). */
+    private OffsetDateTime createdAt;
 }

@@ -30,6 +30,8 @@ import com.company.inventory.entity.ComponentItem;
 import com.company.inventory.entity.ComponentStatus;
 import com.company.inventory.entity.Equipment;
 import com.company.inventory.entity.InventoryTransaction;
+import com.company.inventory.entity.NotificationSeverity;
+import com.company.inventory.entity.NotificationType;
 import com.company.inventory.entity.Project;
 import com.company.inventory.entity.ProjectStock;
 import com.company.inventory.entity.Purchase;
@@ -44,6 +46,7 @@ import com.company.inventory.repository.ProjectStockRepository;
 import com.company.inventory.repository.PurchaseItemRepository;
 import com.company.inventory.repository.PurchaseRepository;
 import com.company.inventory.repository.SupplierRepository;
+import com.company.inventory.service.NotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
@@ -81,6 +84,7 @@ class PurchaseBinServiceTest {
     private ProjectStockRepository stockRepo;
     private ProjectRepository projectRepo;
     private AuditLogRepository auditRepo;
+    private NotificationService notifications;
     private RecordingJdbc jdbc;
     private PurchaseBinService service;
     private final List<AuditLog> logs = new ArrayList<>();
@@ -114,6 +118,7 @@ class PurchaseBinServiceTest {
         stockRepo = mock(ProjectStockRepository.class);
         projectRepo = mock(ProjectRepository.class);
         auditRepo = mock(AuditLogRepository.class);
+        notifications = mock(NotificationService.class);
         jdbc = new RecordingJdbc();
 
         when(purchaseRepo.findById(10L)).thenReturn(Optional.of(purchase));
@@ -147,7 +152,7 @@ class PurchaseBinServiceTest {
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         service = new PurchaseBinService(purchaseRepo, itemRepo, componentRepo, txRepo, equipmentRepo, stockRepo,
-                projectRepo, mock(SupplierRepository.class), auditRepo, jdbc, mapper);
+                projectRepo, mock(SupplierRepository.class), auditRepo, jdbc, mapper, notifications);
     }
 
     private PurchaseItem item(long id, ComponentItem c, int qty, String price) {
@@ -198,6 +203,27 @@ class PurchaseBinServiceTest {
         assertEquals(10L, equipmentRepoLink());
         assertEquals(PurchaseBinService.RESTORED, logs.get(0).getAction());
         assertEquals(2200, oldRes.getQuantity());
+        // the restore itself is recorded: who brought which invoice back
+        assertEquals(PurchaseBinService.RESTORE_DONE, logs.get(1).getAction());
+        assertEquals("admin", logs.get(1).getUser());
+        assertEquals(10L, logs.get(1).getEntityId());
+        verify(notifications).notify(org.mockito.ArgumentMatchers.eq(NotificationType.SYSTEM),
+                org.mockito.ArgumentMatchers.eq(NotificationSeverity.SUCCESS),
+                org.mockito.ArgumentMatchers.eq("Purchase restored"), any(), any(), any());
+    }
+
+    @Test
+    void deletingSendsANotificationNamingWhoDeletedIt() {
+        service.moveToBin(10L, true, "nikita@sensovibe.in");
+
+        ArgumentCaptor<String> message = ArgumentCaptor.forClass(String.class);
+        verify(notifications).notify(org.mockito.ArgumentMatchers.eq(NotificationType.SYSTEM),
+                org.mockito.ArgumentMatchers.eq(NotificationSeverity.WARNING),
+                org.mockito.ArgumentMatchers.eq("Purchase deleted"), message.capture(),
+                org.mockito.ArgumentMatchers.eq("PURCHASE_BIN"), org.mockito.ArgumentMatchers.eq(900L));
+        assertTrue(message.getValue().startsWith("Invoice SO289050 from MACFOS LIMITED (3 component lines) "
+                + "was deleted by nikita@sensovibe.in"), message.getValue());
+        assertTrue(message.getValue().contains("2050 units taken out of stock"), message.getValue());
     }
 
     private Long equipmentRepoLink() {
@@ -250,7 +276,8 @@ class PurchaseBinServiceTest {
 
         assertTrue(service.list().isEmpty());
         assertEquals(PurchaseBinService.EXPIRED, logs.get(0).getAction());
-        assertTrue(logs.get(0).getDescription().startsWith("Invoice SO289050 from MACFOS LIMITED"));
+        // the copy stays, so the inventory report can still list what was deleted
+        assertEquals("SO289050", service.decode(logs.get(0).getDescription()).purchase.invoiceNumber);
         assertThrows(IllegalArgumentException.class, () -> service.restore(e.getId(), "admin"));
         assertTrue(jdbc.sql.isEmpty());
     }

@@ -25,6 +25,8 @@ import com.company.inventory.dto.response.PurchaseDeletePreview;
 import com.company.inventory.entity.AuditLog;
 import com.company.inventory.entity.ComponentItem;
 import com.company.inventory.entity.ComponentStatus;
+import com.company.inventory.entity.NotificationSeverity;
+import com.company.inventory.entity.NotificationType;
 import com.company.inventory.entity.Equipment;
 import com.company.inventory.entity.InventoryTransaction;
 import com.company.inventory.entity.ProjectStock;
@@ -41,6 +43,7 @@ import com.company.inventory.repository.ProjectStockRepository;
 import com.company.inventory.repository.PurchaseItemRepository;
 import com.company.inventory.repository.PurchaseRepository;
 import com.company.inventory.repository.SupplierRepository;
+import com.company.inventory.service.NotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -65,6 +68,8 @@ public class PurchaseBinService {
     static final String IN_BIN = "PURCHASE_BIN";
     static final String RESTORED = "PURCHASE_BIN_RESTORED";
     static final String EXPIRED = "PURCHASE_BIN_EXPIRED";
+    /** A separate record of each restore: who restored which invoice, and when. */
+    static final String RESTORE_DONE = "PURCHASE_RESTORE";
     static final int KEEP_DAYS = 7;
 
     /** The audit log's description column is TEXT (64 KB). */
@@ -82,12 +87,14 @@ public class PurchaseBinService {
     private final AuditLogRepository auditRepository;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final NotificationService notificationService;
 
     public PurchaseBinService(PurchaseRepository purchaseRepository, PurchaseItemRepository itemRepository,
                               ComponentRepository componentRepository, InventoryTransactionRepository transactionRepository,
                               EquipmentRepository equipmentRepository, ProjectStockRepository stockRepository,
                               ProjectRepository projectRepository, SupplierRepository supplierRepository,
-                              AuditLogRepository auditRepository, JdbcTemplate jdbc, ObjectMapper json) {
+                              AuditLogRepository auditRepository, JdbcTemplate jdbc, ObjectMapper json,
+                              NotificationService notificationService) {
         this.purchaseRepository = purchaseRepository;
         this.itemRepository = itemRepository;
         this.componentRepository = componentRepository;
@@ -99,6 +106,7 @@ public class PurchaseBinService {
         this.auditRepository = auditRepository;
         this.jdbc = jdbc;
         this.json = json;
+        this.notificationService = notificationService;
     }
 
     // ------------------------------------------------------------------ delete
@@ -189,7 +197,15 @@ public class PurchaseBinService {
                 .description(encode(s))
                 .build());
         purchaseRepository.delete(p);
-        return toEntry(log, s);
+        PurchaseBinEntry entry = toEntry(log, s);
+        notificationService.notify(NotificationType.SYSTEM, NotificationSeverity.WARNING, "Purchase deleted",
+                fitMessage("Invoice " + p.getInvoiceNumber() + " from " + p.getSupplierName() + " (" + s.items.size()
+                        + " component line" + (s.items.size() == 1 ? "" : "s") + ") was deleted by " + username
+                        + " and moved to the bin"
+                        + (removeComponents ? " — " + entry.getUnitsRemoved() + " units taken out of stock" : "")
+                        + ". It can be restored for " + KEEP_DAYS + " days."),
+                "PURCHASE_BIN", log.getId());
+        return entry;
     }
 
     // ------------------------------------------------------------------ bin
@@ -298,7 +314,20 @@ public class PurchaseBinService {
 
         log.setAction(RESTORED);
         auditRepository.save(log);
-        return toEntry(log, s);
+        PurchaseBinEntry entry = toEntry(log, s);
+        String what = "Invoice " + pd.invoiceNumber + " from " + pd.supplierName;
+        String units = s.componentsRemoved ? " — " + entry.getUnitsRemoved() + " units put back in stock" : "";
+        auditRepository.save(AuditLog.builder()
+                .user(username)
+                .action(RESTORE_DONE)
+                .entityType("PURCHASE")
+                .entityId(purchaseId)
+                .timestamp(LocalDateTime.now())
+                .description(what + " restored from the bin" + units)
+                .build());
+        notificationService.notify(NotificationType.SYSTEM, NotificationSeverity.SUCCESS, "Purchase restored",
+                fitMessage(what + " was restored from the bin by " + username + units + "."), "PURCHASE", purchaseId);
+        return entry;
     }
 
     // ------------------------------------------------------------------ helpers
@@ -352,19 +381,17 @@ public class PurchaseBinService {
         return log.getTimestamp().plusDays(KEEP_DAYS).isBefore(now);
     }
 
-    /** After the retention period the copy is discarded; a one-line record stays in the audit log. */
+    /**
+     * After the retention period it leaves the bin and can no longer be restored. The copy
+     * stays in the audit log, so the inventory report keeps showing what was deleted.
+     */
     private void expire(AuditLog log) {
-        String summary;
-        try {
-            PurchaseData pd = decode(log.getDescription()).purchase;
-            summary = "Invoice " + pd.invoiceNumber + " from " + pd.supplierName + " (" + pd.totalAmount
-                    + ") — deleted; removed from the bin after " + KEEP_DAYS + " days";
-        } catch (RuntimeException ex) {
-            summary = "Deleted purchase — removed from the bin after " + KEEP_DAYS + " days";
-        }
         log.setAction(EXPIRED);
-        log.setDescription(summary);
         auditRepository.save(log);
+    }
+
+    private static String fitMessage(String s) {
+        return s.length() > 600 ? s.substring(0, 597) + "..." : s;
     }
 
     private PurchaseBinEntry toEntry(AuditLog log, Snapshot s) {

@@ -165,7 +165,8 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceType(n.getReferenceType())
                 .referenceId(n.getReferenceId())
                 .read(n.isRead())
-                .createdAt(n.getCreatedAt())
+                .createdAt(n.getCreatedAt() != null
+                        ? n.getCreatedAt().atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime() : null)
                 .build();
     }
 }

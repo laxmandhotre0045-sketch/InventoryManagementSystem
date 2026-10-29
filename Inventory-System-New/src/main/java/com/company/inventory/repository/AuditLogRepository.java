@@ -10,4 +10,8 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     java.util.List<AuditLog> findByActionOrderByTimestampDesc(String action);
 
+    java.util.List<AuditLog> findByActionIn(java.util.Collection<String> actions);
+
+    java.util.List<AuditLog> findByTimestampBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
+
 }
