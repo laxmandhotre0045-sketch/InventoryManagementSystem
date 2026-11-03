@@ -30,8 +30,17 @@ public class ProjectUsageResponse {
     @Schema(description = "Usage date")
     private LocalDate usageDate;
 
-    @Schema(description = "Usage remarks", example = "Assigned to vibration sensor assembly")
+    @Schema(description = "Reason and note as one readable line", example = "Broken / damaged: cracked while soldering")
     private String remarks;
+
+    @Schema(description = "USED, BROKEN or OTHER", example = "BROKEN")
+    private String reason;
+
+    @Schema(description = "The note alone, without the reason")
+    private String note;
+
+    @Schema(description = "Who recorded it")
+    private String createdBy;
 
     @Schema(description = "Record created timestamp")
     private LocalDateTime createdAt;

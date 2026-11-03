@@ -16,6 +16,7 @@ const ComponentCategoriesPage = lazy(() => import('../pages/ComponentCategoriesP
 const InventoryPage = lazy(() => import('../pages/InventoryPage'));
 const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
 const ProjectWorkspacePage = lazy(() => import('../pages/ProjectWorkspacePage'));
+const UsedComponentsPage = lazy(() => import('../pages/UsedComponentsPage'));
 const PurchasesPage = lazy(() => import('../pages/PurchasesPage'));
 const SuppliersPage = lazy(() => import('../pages/SuppliersPage'));
 const ReportsPage = lazy(() => import('../pages/ReportsPage'));
@@ -106,6 +107,10 @@ const AppRoutes = () => {
         <Route
           path="projects"
           element={<Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense>}
+        />
+        <Route
+          path="projects/used"
+          element={<Suspense fallback={<PageFallback />}><UsedComponentsPage /></Suspense>}
         />
         <Route
           path="projects/:projectId"

@@ -19,7 +19,7 @@ public class ProjectComponentUsageMapper {
                 .project(project)
                 .component(component)
                 .quantityUsed(request.getQuantityUsed())
-                .remarks(request.getRemarks())
+                .remarks(com.company.inventory.service.UsageReason.of(request.getReason()).encode(request.getRemarks()))
                 .usageDate(request.getUsageDate())
                 .createdBy(createdBy)
                 .build();
@@ -38,7 +38,11 @@ public class ProjectComponentUsageMapper {
         response.setComponentName(usage.getComponent().getComponentName());
         response.setQuantityUsed(usage.getQuantityUsed());
         response.setUsageDate(usage.getUsageDate());
-        response.setRemarks(usage.getRemarks());
+        com.company.inventory.service.UsageReason.Parsed why = com.company.inventory.service.UsageReason.decode(usage.getRemarks());
+        response.setRemarks(why.readable());
+        response.setReason(why.reason().name());
+        response.setNote(why.note());
+        response.setCreatedBy(usage.getCreatedBy());
         response.setCreatedAt(usage.getCreatedAt());
         response.setUpdatedAt(usage.getUpdatedAt());
         return response;

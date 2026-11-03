@@ -2,7 +2,6 @@ package com.company.inventory.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -27,7 +26,10 @@ public class ProjectUsageRequest {
     @Schema(description = "Usage date")
     private LocalDate usageDate;
 
-    @Schema(description = "Usage remarks", example = "Assigned to vibration sensor assembly")
-    @NotBlank(message = "Remarks are required")
+    @Schema(description = "Why the units left the stock: USED (default), BROKEN or OTHER", example = "USED")
+    private String reason;
+
+    @Schema(description = "Note on the usage — required when the reason is OTHER", example = "Assembled 10 sensor boards")
+    @jakarta.validation.constraints.Size(max = 1000, message = "Keep the note under 1000 characters")
     private String remarks;
 }

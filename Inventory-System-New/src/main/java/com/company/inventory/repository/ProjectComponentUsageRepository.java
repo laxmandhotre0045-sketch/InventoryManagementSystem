@@ -11,6 +11,11 @@ public interface ProjectComponentUsageRepository extends JpaRepository<ProjectCo
 
     Page<ProjectComponentUsage> findByProjectId(Long projectId, Pageable pageable);
 
+    /** Every usage, with its project and component, for the used-components folder. */
+    @Query("select u from ProjectComponentUsage u join fetch u.project join fetch u.component c left join fetch c.category "
+            + "where (:projectId is null or u.project.id = :projectId)")
+    java.util.List<ProjectComponentUsage> findAllWithDetails(@Param("projectId") Long projectId);
+
     boolean existsByComponentId(Long componentId);
 
     Page<ProjectComponentUsage> findByComponentId(Long componentId, Pageable pageable);

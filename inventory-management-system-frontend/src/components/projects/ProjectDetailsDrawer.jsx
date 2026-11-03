@@ -221,10 +221,10 @@ const ProjectDetailsDrawer = ({ projectId, open, onClose, onEdit, onAssignCompon
             <Divider sx={{ mb: 2.5 }} />
 
             <Section
-              title={`Components assigned${usage.length ? ` · ${usage.length}` : ''}`}
+              title={`Used components${usage.length ? ` · ${usage.length}` : ''}`}
               action={canWrite && (
                 <Button size="small" startIcon={<PackagePlus size={14} />} onClick={() => onAssignComponent?.(project)}>
-                  Assign
+                  Record used
                 </Button>
               )}
             >

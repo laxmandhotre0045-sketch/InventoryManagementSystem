@@ -139,7 +139,7 @@ public class InventoryActivityService {
             e.setComponentName(c.getComponentName());
             e.setItemCode(c.getItemCode());
             e.setQuantity(t.getQuantity());
-            e.setDetail(t.getRemarks());
+            e.setDetail(usageDetail(t.getRemarks()));
             events.add(e);
         }
 
@@ -321,6 +321,27 @@ public class InventoryActivityService {
                     .or(() -> userRepository.findByUsername(k))
                     .map(User::getUsername)).orElse(null);
         }
+    }
+
+    private static final java.util.regex.Pattern PROJECT_USAGE =
+            java.util.regex.Pattern.compile("^Project usage: (.*?) (\\[(?:USED|BROKEN|OTHER)\\].*)$", java.util.regex.Pattern.DOTALL);
+
+    /** Stock-out remarks of a usage, with the reason tag spelled out: "Used in TMS · Broken / damaged: note". */
+    public static String usageDetail(String remarks) {
+        if (remarks == null) {
+            return null;
+        }
+        com.company.inventory.service.UsageReason.Parsed general = com.company.inventory.service.UsageReason.decodeGeneral(remarks);
+        if (general != null) {
+            String r = general.readable();
+            return "Used from general stock" + (r == null ? "" : " · " + r);
+        }
+        java.util.regex.Matcher m = PROJECT_USAGE.matcher(remarks);
+        if (m.matches()) {
+            String r = com.company.inventory.service.UsageReason.decode(m.group(2)).readable();
+            return "Used in " + m.group(1) + (r == null ? "" : " · " + r);
+        }
+        return remarks;
     }
 
     static String currentUser() {

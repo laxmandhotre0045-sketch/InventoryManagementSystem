@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, MenuItem, TextField, Snackbar, Alert, Grid, Tooltip,
-  Autocomplete, Chip, Typography,
+  Autocomplete, Card, Chip, Typography,
 } from '@mui/material';
-import { Plus, Pencil, Trash2, PackagePlus, FolderKanban, FolderOpen, Eye } from 'lucide-react';
+import { Plus, Pencil, Trash2, PackageMinus, FolderKanban, FolderOpen, Eye, ChevronRight } from 'lucide-react';
 import {
   getProjects, searchProjects, createProject, updateProject, deleteProject,
-  recordProjectUsage,
 } from '../api/projectApi';
-import { getComponents } from '../api/componentApi';
+import { getUsedComponents } from '../api/usedComponentApi';
+import UseComponentDialog from '../components/projects/UseComponentDialog';
 import { getActiveTeamMembers } from '../api/teamMemberApi';
 import { useAuth } from '../auth/AuthContext';
 import { canWrite } from '../utils/roleUtils';
@@ -34,7 +34,6 @@ const emptyForm = {
   projectName: '', description: '', projectManagerId: '', teamMemberIds: [],
   startDate: '', endDate: '', status: 'ACTIVE', priority: 'MEDIUM', budget: '',
 };
-const emptyUsage = { projectId: '', componentId: '', quantityUsed: 1, usageDate: '', remarks: '' };
 
 const projectStatus = (s) => {
   switch (s) {
@@ -50,7 +49,6 @@ const ProjectsPage = () => {
   const navigate = useNavigate();
   const writeAccess = canWrite(role);
   const [rows, setRows] = useState([]);
-  const [components, setComponents] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(0);
@@ -59,11 +57,11 @@ const ProjectsPage = () => {
   const [keyword, setKeyword] = useState('');
   const debouncedKeyword = useDebouncedValue(keyword, 300);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [usageOpen, setUsageOpen] = useState(false);
+  const [usageProject, setUsageProject] = useState(null);
+  const [used, setUsed] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsId, setDetailsId] = useState(null);
   const [form, setForm] = useState(emptyForm);
-  const [usageForm, setUsageForm] = useState(emptyUsage);
   const [editId, setEditId] = useState(null);
   const [deleteId, setDeleteId] = useState(null);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
@@ -88,8 +86,11 @@ const ProjectsPage = () => {
   // A new search has to start from page 1, or an existing page offset can land
   // past the end of the filtered result set and show an empty table.
   useEffect(() => { setPage(0); }, [debouncedKeyword]);
+  const loadUsed = useCallback(() => {
+    getUsedComponents().then((r) => setUsed(r.data)).catch(() => setUsed(null));
+  }, []);
+  useEffect(() => { loadUsed(); }, [loadUsed]);
   useEffect(() => {
-    getComponents({ page: 0, size: 500 }).then((r) => setComponents(r.data?.content || [])).catch(() => {});
     // Only members still active are offered; the ones retired in Settings stay on the
     // projects they already worked on but drop out of these dropdowns.
     getActiveTeamMembers().then((r) => setTeamMembers(r.data || [])).catch(() => {});
@@ -172,50 +173,7 @@ const ProjectsPage = () => {
     }
   };
 
-  const openUsage = (projectId) => {
-    setUsageForm({ ...emptyUsage, projectId: String(projectId) });
-    setUsageOpen(true);
-  };
-
-  const selectedComponent = useMemo(
-    () => components.find((c) => String(c.id) === String(usageForm.componentId)) || null,
-    [components, usageForm.componentId],
-  );
-
-  /**
-   * Stock check, recomputed on every keystroke rather than on submit.
-   *
-   * The server still enforces this — ProjectComponentUsageService throws
-   * InsufficientStockException regardless of what the client sends — but finding out
-   * after pressing Record Usage means retyping the whole form. Comparing here turns it
-   * into a warning that appears as the number is typed.
-   */
-  const requestedQty = Number(usageForm.quantityUsed);
-  const availableQty = selectedComponent?.quantity ?? null;
-  const qtyIsValid = Number.isFinite(requestedQty) && requestedQty >= 1;
-  const exceedsStock = selectedComponent != null && qtyIsValid && requestedQty > availableQty;
-  const canRecordUsage = selectedComponent != null && qtyIsValid && !exceedsStock;
-
-  const handleUsage = async () => {
-    try {
-      await recordProjectUsage({
-        projectId: Number(usageForm.projectId),
-        componentId: Number(usageForm.componentId),
-        quantityUsed: Number(usageForm.quantityUsed),
-        usageDate: usageForm.usageDate || null,
-        remarks: usageForm.remarks,
-      });
-      setSnack({ open: true, message: 'Component usage recorded', severity: 'success' });
-      setUsageOpen(false);
-      // Stock just moved. Refetching keeps the availability shown in this dialog honest
-      // for the next assignment instead of comparing against a figure from page load.
-      getComponents({ page: 0, size: 500 })
-        .then((r) => setComponents(r.data?.content || []))
-        .catch(() => {});
-    } catch (err) {
-      setSnack({ open: true, message: err.response?.data?.message || 'Usage failed', severity: 'error' });
-    }
-  };
+  const openUsage = (project) => setUsageProject({ id: project.id, projectName: project.projectName });
 
   const openDetails = (row) => { setDetailsId(row.id); setDetailsOpen(true); };
 
@@ -291,6 +249,34 @@ const ProjectsPage = () => {
         }
       />
 
+      {/* The used-components folder: everything used, broken or taken out for another
+          reason, across all projects and general stock. */}
+      <Card
+        component="button" type="button" onClick={() => navigate('/projects/used')}
+        sx={{
+          all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer', display: 'flex', alignItems: 'center',
+          gap: 2, p: 2, mb: 2, borderRadius: 3, border: `1px solid ${colors.border}`, bgcolor: colors.paper,
+          '&:hover': { borderColor: colors.primary, boxShadow: '0 2px 10px rgba(0,0,0,0.06)' },
+          '&:focus-visible': { outline: `2px solid ${colors.primary}`, outlineOffset: 2 },
+        }}
+      >
+        <Box sx={{ width: 44, height: 44, borderRadius: '12px', display: 'grid', placeItems: 'center', bgcolor: colors.dangerSoft, color: colors.danger, flexShrink: 0 }}>
+          <PackageMinus size={22} />
+        </Box>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: '0.95rem' }}>Used components</Typography>
+          <Typography sx={{ fontSize: '0.8rem', color: colors.textSecondary }}>
+            {used
+              ? used.count
+                ? `${Number(used.units).toLocaleString()} units of ${used.components} component${used.components === 1 ? '' : 's'} taken out · `
+                  + `${Number(used.unitsByReason?.BROKEN || 0).toLocaleString()} broken / damaged · ${formatCurrency(used.value)}`
+                : 'Nothing recorded yet — components used, broken or taken out for another reason are listed here'
+              : 'Components used, broken or taken out for another reason, in every project'}
+          </Typography>
+        </Box>
+        <ChevronRight size={20} color={colors.textMuted} />
+      </Card>
+
       <DataTable
         columns={columns} rows={rows} loading={loading} page={page} rowsPerPage={size}
         totalElements={total} onPageChange={setPage} onRowsPerPageChange={(s) => { setSize(s); setPage(0); }}
@@ -309,7 +295,7 @@ const ProjectsPage = () => {
             <Tooltip title="Quick view"><IconButton size="small" onClick={() => openDetails(row)}><Eye size={16} /></IconButton></Tooltip>
             {writeAccess && (
               <>
-                <Tooltip title="Assign component"><IconButton size="small" sx={{ color: colors.primary }} onClick={() => openUsage(row.id)}><PackagePlus size={17} /></IconButton></Tooltip>
+                <Tooltip title="Record used component (reduces stock)"><IconButton size="small" sx={{ color: colors.primary }} onClick={() => openUsage(row)}><PackageMinus size={17} /></IconButton></Tooltip>
                 <Tooltip title="Edit"><IconButton size="small" onClick={() => openEdit(row)}><Pencil size={17} /></IconButton></Tooltip>
                 <Tooltip title="Delete"><IconButton size="small" sx={{ color: colors.danger }} onClick={() => setDeleteId(row.id)}><Trash2 size={17} /></IconButton></Tooltip>
               </>
@@ -392,102 +378,10 @@ const ProjectsPage = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={usageOpen} onClose={() => setUsageOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Assign Component Usage</DialogTitle>
-        <DialogContent>
-          <Grid container spacing={2} sx={{ mt: 0.5 }}>
-            <Grid item xs={12}>
-              {/* A searchable field rather than a plain select: with a few hundred
-                  components, scrolling a dropdown to find one is the slow part of this
-                  form. Typing filters on name, rack and category at once. */}
-              <Autocomplete
-                options={components}
-                value={selectedComponent}
-                onChange={(_, picked) =>
-                  setUsageForm({ ...usageForm, componentId: picked ? picked.id : '' })}
-                getOptionLabel={(c) => c.componentName || ''}
-                isOptionEqualToValue={(option, value) => option.id === value.id}
-                filterOptions={(options, { inputValue }) => {
-                  const q = inputValue.trim().toLowerCase();
-                  if (!q) return options;
-                  return options.filter((c) => [c.componentName, c.rackNo, c.category, c.location]
-                    .some((field) => String(field || '').toLowerCase().includes(q)));
-                }}
-                renderOption={(props, c) => {
-                  const { key, ...rest } = props;
-                  return (
-                    <Box component="li" key={key} {...rest}
-                      sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }} noWrap>
-                          {c.componentName}
-                        </Typography>
-                        <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted }} noWrap>
-                          {[c.category, c.rackNo ? `Rack ${c.rackNo}` : null]
-                            .filter(Boolean).join(' · ') || '—'}
-                        </Typography>
-                      </Box>
-                      {/* Stock is shown in the list too, so an out-of-stock component is
-                          obvious before it is selected rather than after. */}
-                      <Typography
-                        sx={{
-                          fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap',
-                          color: Number(c.quantity) > 0 ? colors.textSecondary : colors.danger,
-                        }}
-                      >
-                        {Number(c.quantity || 0).toLocaleString()} in stock
-                      </Typography>
-                    </Box>
-                  );
-                }}
-                renderInput={(params) => (
-                  <TextField {...params} label="Component" required
-                    placeholder="Search by name, rack no or category…" />
-                )}
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                label="Quantity Used" type="number" fullWidth required
-                inputProps={{ min: 1 }}
-                value={usageForm.quantityUsed}
-                onChange={(e) => setUsageForm({ ...usageForm, quantityUsed: e.target.value })}
-                error={exceedsStock}
-                helperText={selectedComponent
-                  ? `Available: ${Number(availableQty || 0).toLocaleString()}${
-                    qtyIsValid ? ` · Requested: ${requestedQty.toLocaleString()}` : ''}`
-                  : 'Select a component to see its available stock'}
-              />
-            </Grid>
-            {exceedsStock && (
-              <Grid item xs={12}>
-                <Alert severity="error" variant="outlined" sx={{ py: 0.5 }}>
-                  Only <strong>{Number(availableQty || 0).toLocaleString()}</strong> of{' '}
-                  <strong>{selectedComponent.componentName}</strong> in stock — you asked for{' '}
-                  <strong>{requestedQty.toLocaleString()}</strong>. Reduce the quantity, or
-                  restock before recording this usage.
-                </Alert>
-              </Grid>
-            )}
-            <Grid item xs={12}>
-              <TextField label="Usage Date" type="date" fullWidth InputLabelProps={{ shrink: true }}
-                value={usageForm.usageDate} onChange={(e) => setUsageForm({ ...usageForm, usageDate: e.target.value })} />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField label="Remarks" fullWidth required value={usageForm.remarks}
-                onChange={(e) => setUsageForm({ ...usageForm, remarks: e.target.value })} />
-            </Grid>
-          </Grid>
-        </DialogContent>
-        <DialogActions>
-          <Button variant="text" onClick={() => setUsageOpen(false)}>Cancel</Button>
-          {/* Disabled rather than left clickable-and-rejected: the server would refuse
-              this anyway, so blocking it here saves a round trip and a lost form. */}
-          <Button variant="contained" onClick={handleUsage} disabled={!canRecordUsage}>
-            Record Usage
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <UseComponentDialog
+        open={!!usageProject} project={usageProject} onClose={() => setUsageProject(null)}
+        onDone={(message) => { setUsageProject(null); loadUsed(); setSnack({ open: true, message, severity: 'success' }); }}
+      />
 
       {/* Full project card — supersedes the old usage-summary dialog, which showed
           only component quantities with none of the surrounding context. */}
@@ -497,7 +391,7 @@ const ProjectsPage = () => {
         onClose={() => setDetailsOpen(false)}
         canWrite={writeAccess}
         onEdit={(p) => { setDetailsOpen(false); openEdit(p); }}
-        onAssignComponent={(p) => { setDetailsOpen(false); openUsage(p.id); }}
+        onAssignComponent={(p) => { setDetailsOpen(false); openUsage(p); }}
         onOpenFolder={(p) => navigate(`/projects/${p.id}`)}
       />
 

@@ -79,7 +79,10 @@ public class SecurityConfig {
                                 api + "/projects/**",
                                 api + "/dashboard/**",
                                 api + "/notifications/**",
-                                api + "/settings/**"
+                                api + "/settings/**",
+                                // Seeing what was used is read-only; recording it (POST)
+                                // stays admin-only through the catch-all rule below.
+                                api + "/used-components"
                         ).hasAnyRole("ADMIN", "USER")
                         // Any authenticated user can mark their notifications read.
                         .requestMatchers(HttpMethod.PUT, api + "/notifications/**").hasAnyRole("ADMIN", "USER")
