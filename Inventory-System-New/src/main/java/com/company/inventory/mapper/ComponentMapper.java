@@ -29,6 +29,8 @@ public class ComponentMapper {
                 .unit(request.getUnit())
                 .location(request.getLocation())
                 .rackNo(request.getRackNo())
+                .shelfNo(request.getShelfNo())
+                .binNo(request.getBinNo())
                 .type(trimToNull(request.getType()))
                 .value(trimToNull(request.getValue()))
                 .description(request.getDescription())
@@ -62,6 +64,8 @@ public class ComponentMapper {
         response.setUnit(item.getUnit());
         response.setLocation(item.getLocation());
         response.setRackNo(item.getRackNo());
+        response.setShelfNo(item.getShelfNo());
+        response.setBinNo(item.getBinNo());
         response.setType(item.getType());
         response.setValue(item.getValue());
         response.setStatus(item.getStatus() != null ? item.getStatus().name() : null);
@@ -97,6 +101,8 @@ public class ComponentMapper {
         item.setUnit(request.getUnit());
         item.setLocation(request.getLocation());
         item.setRackNo(request.getRackNo());
+        item.setShelfNo(request.getShelfNo());
+        item.setBinNo(request.getBinNo());
         // Overwritten only when the client sends a non-blank value, so an API caller that
         // omits the field cannot wipe an existing type/value. The UI always sends both
         // (they are required there), so edits through the app keep them in step.

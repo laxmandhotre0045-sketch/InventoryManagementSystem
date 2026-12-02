@@ -199,7 +199,17 @@ const ComponentDetailsDrawer = ({ component, open, onClose, canEdit, onEdit, onR
             <Fact label="Minimum">{c.minimumQuantity?.toLocaleString()}</Fact>
             <Fact label="Unit price">{c.unitPrice != null ? formatCurrency(c.unitPrice) : 'Not set'}</Fact>
             <Fact label="Stock value">{c.stockValue != null ? formatCurrency(c.stockValue) : '—'}</Fact>
-            <Fact label="Rack / location">{[c.rackNo && `Rack ${c.rackNo}`, c.location].filter(Boolean).join(' · ') || '—'}</Fact>
+            <Fact label="Rack / location">
+              {[c.rackNo && `Rack ${c.rackNo}`, c.shelfNo && `Shelf ${c.shelfNo}`, c.binNo && `Bin ${c.binNo}`, c.location]
+                .filter(Boolean).join(' · ') || '—'}
+              {c.rackNo && (
+                <Box component="button" type="button" onClick={() => navigate(`/storage-3d?component=${c.id}`)}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, p: 0, border: 0, bgcolor: 'transparent',
+                    color: colors.primary, fontWeight: 600, fontSize: '0.75rem', cursor: 'pointer' }}>
+                  <MapPin size={13} /> Show in 3D
+                </Box>
+              )}
+            </Fact>
             <Fact label="Added">{dateLabel(c.createdAt)}</Fact>
             <Fact label="Updated">{dateLabel(c.updatedAt)}</Fact>
           </Box>

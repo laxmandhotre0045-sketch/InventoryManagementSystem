@@ -1,16 +1,31 @@
 import {
   Box, Card, Table, TableBody, TableCell, TableContainer,
-  TableHead, TablePagination, TableRow, Skeleton, Typography, Divider,
+  TableHead, TablePagination, TableRow, Skeleton, Typography, Divider, Button, Tooltip,
 } from '@mui/material';
+import { Download } from 'lucide-react';
 import EmptyState from '../ui/EmptyState';
 import SearchBar from '../ui/SearchBar';
+import { downloadCsv } from '../../utils/csv';
 import { colors } from '../../theme/tokens';
+
+/**
+ * Plain-text value of one cell for CSV export. Columns rendering rich JSX can give an
+ * `exportValue(row)`; otherwise the raw field is used when it is a simple value.
+ */
+const exportCell = (col, row) => {
+  if (col.exportValue) return col.exportValue(row);
+  const v = row[col.field];
+  if (v === null || v === undefined) return '';
+  return typeof v === 'object' ? '' : v;
+};
 
 // Enterprise-grade data table.
 // Backward-compatible: existing props (columns, rows, loading, page, rowsPerPage,
 // totalElements, onPageChange, onRowsPerPageChange, emptyMessage, renderActions)
 // still work. New optional props: title, search, onSearchChange, toolbarActions,
-// emptyState, stickyHeader.
+// emptyState, stickyHeader, exportFileName (adds an "Export CSV" button that saves
+// the rows and columns currently shown; columns may set `exportValue(row)` and
+// `exportable: false`).
 const DataTable = ({
   columns,
   rows,
@@ -31,9 +46,20 @@ const DataTable = ({
   emptyState,
   stickyHeader = true,
   minWidth = 720,
+  exportFileName,
 }) => {
   const colSpan = columns.length + (renderActions ? 1 : 0);
-  const showToolbar = title || onSearchChange || toolbarActions;
+  const showToolbar = title || onSearchChange || toolbarActions || exportFileName;
+
+  const handleExport = () => {
+    const cols = columns.filter((c) => c.exportable !== false);
+    const date = new Date().toISOString().slice(0, 10);
+    const name = exportFileName.replace(/\.csv$/i, '');
+    downloadCsv(`${name}-${date}.csv`, [
+      cols.map((c) => c.headerName ?? c.field),
+      ...rows.map((row) => cols.map((c) => exportCell(c, row))),
+    ]);
+  };
 
   return (
     <Card sx={{ width: '100%', overflow: 'hidden' }}>
@@ -65,6 +91,16 @@ const DataTable = ({
                 />
               )}
               {toolbarActions}
+              {exportFileName && (
+                <Tooltip title="Download the rows shown here as a CSV file">
+                  <span>
+                    <Button variant="outlined" size="small" startIcon={<Download size={15} />}
+                      onClick={handleExport} disabled={loading || rows.length === 0}>
+                      Export CSV
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
             </Box>
           </Box>
           <Divider />

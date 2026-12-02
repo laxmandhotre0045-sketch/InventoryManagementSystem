@@ -76,6 +76,9 @@ public class SecurityConfig {
                                 // Creating and editing categories is not listed here, so it
                                 // falls to the admin-only rule below.
                                 api + "/component-categories/**",
+                                // 3D storage view: racks + layout are read-only here;
+                                // registering or editing racks stays admin-only below.
+                                api + "/storage-racks/**",
                                 api + "/projects/**",
                                 api + "/dashboard/**",
                                 api + "/notifications/**",

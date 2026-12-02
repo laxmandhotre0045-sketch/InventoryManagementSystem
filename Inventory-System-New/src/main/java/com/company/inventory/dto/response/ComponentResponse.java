@@ -67,6 +67,12 @@ public class ComponentResponse {
     @Schema(description = "Rack number where the component is physically stored", example = "A12")
     private String rackNo;
 
+    @Schema(description = "Shelf on the rack, 1 = bottom shelf", example = "2")
+    private Integer shelfNo;
+
+    @Schema(description = "Bin on the shelf, 1 = leftmost bin", example = "3")
+    private Integer binNo;
+
     @Schema(description = "Component status", example = "ACTIVE")
     private String status;
 

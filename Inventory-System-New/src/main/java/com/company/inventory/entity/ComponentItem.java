@@ -116,6 +116,18 @@ public class ComponentItem {
     private String rackNo;
 
     /**
+     * Shelf on the rack, counted from the bottom (1 = lowest shelf). Together with
+     * {@link #binNo} this pins the component to one bin in the 3D storage view.
+     * Nullable: a component with only a rack is shown on the rack, without a bin.
+     */
+    @Column(name = "shelf_no")
+    private Integer shelfNo;
+
+    /** Bin on the shelf, counted from the left (1 = leftmost). Nullable, see {@link #shelfNo}. */
+    @Column(name = "bin_no")
+    private Integer binNo;
+
+    /**
      * The sub-classification within a category, the first level below it — e.g. a
      * Resistor's {@code SMD} or {@code axial}, a Capacitor's {@code ceramic} or
      * {@code electrolytic}. Together with {@link #value} this gives the

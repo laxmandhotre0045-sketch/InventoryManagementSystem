@@ -1,11 +1,11 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 import ProtectedRoute from '../auth/ProtectedRoute';
 import RoleRoute from '../auth/RoleRoute';
 import Layout from '../components/layout/Layout';
 import ScrollToTop from '../components/common/ScrollToTop';
+import RouteProgress from '../components/common/RouteProgress';
 import LoginPage from '../pages/LoginPage';
 
 // Lazy-load page bundles so each route is code-split and loaded on demand.
@@ -21,6 +21,7 @@ const SuppliersPage = lazy(() => import('../pages/SuppliersPage'));
 const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
+const Storage3DPage = lazy(() => import('../pages/Storage3DPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -40,11 +41,8 @@ const MembersPage = lazy(() => import('../pages/library/MembersPage'));
 const LibraryReportsPage = lazy(() => import('../pages/library/LibraryReportsPage'));
 const LibrarySettingsPage = lazy(() => import('../pages/library/LibrarySettingsPage'));
 
-const PageFallback = () => (
-  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 12 }}>
-    <CircularProgress />
-  </Box>
-);
+// Thin top progress bar while a lazy page chunk downloads (spinner only if it is slow).
+const PageFallback = RouteProgress;
 
 const AppRoutes = () => {
   const { isAuthenticated } = useAuth();
@@ -101,6 +99,11 @@ const AppRoutes = () => {
         <Route
           path="component-categories"
           element={<Suspense fallback={<PageFallback />}><ComponentCategoriesPage /></Suspense>}
+        />
+        {/* 3D racks — readable by every signed-in user, like the components list. */}
+        <Route
+          path="storage-3d"
+          element={<Suspense fallback={<PageFallback />}><Storage3DPage /></Suspense>}
         />
         <Route
           path="projects"
