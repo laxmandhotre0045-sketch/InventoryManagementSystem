@@ -4,7 +4,7 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -13,12 +13,16 @@ import SearchBar from '../ui/SearchBar';
 import NotificationBell from '../common/NotificationBell';
 import VoiceCommandButton from '../voice/VoiceCommandButton';
 import BomCheckDialog from '../bom/BomCheckDialog';
+import CommandPalette, { Kbd } from '../common/CommandPalette';
+import { modKeyLabel } from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
 
 const ROUTE_TITLES = {
   '/dashboard': 'Dashboard',
   '/equipment': 'Equipment',
   '/components': 'Components',
+  '/component-categories': 'Categories',
+  '/storage-3d': 'Storage 3D',
   '/inventory': 'Inventory',
   '/projects': 'Projects',
   '/purchases': 'Purchases',
@@ -28,7 +32,10 @@ const ROUTE_TITLES = {
   '/settings': 'Settings',
 };
 
-const Navbar = ({ onMenuClick, onToggleCollapse, collapsed, sidebarWidth }) => {
+const Navbar = ({
+  onMenuClick, onToggleCollapse, collapsed, sidebarWidth,
+  paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
+}) => {
   const { email, role, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -50,6 +57,26 @@ const Navbar = ({ onMenuClick, onToggleCollapse, collapsed, sidebarWidth }) => {
       >
         <FileSpreadsheet size={isMobile ? 19 : 17} />
       </IconButton>
+    </Tooltip>
+  );
+
+  // "Ctrl K" key-cap hint inside the search bar — click it (or press it) to open the
+  // command palette, which searches pages and actions as well as components.
+  const paletteHint = (
+    <Tooltip title="Command palette — jump to any page, action or component">
+      <Box
+        component="button"
+        type="button"
+        onClick={onOpenPalette}
+        aria-label={`Open command palette (${modKeyLabel}+K)`}
+        sx={{
+          all: 'unset', display: 'inline-flex', alignItems: 'center', gap: 0.25, cursor: 'pointer', borderRadius: '6px', p: 0.25,
+          transition: 'background-color .18s ease', '&:hover': { bgcolor: colors.hover },
+          '&:focus-visible': { outline: `2px solid ${colors.primary}` },
+        }}
+      >
+        <Kbd>{modKeyLabel}</Kbd><Kbd>K</Kbd>
+      </Box>
     </Tooltip>
   );
 
@@ -109,13 +136,27 @@ const Navbar = ({ onMenuClick, onToggleCollapse, collapsed, sidebarWidth }) => {
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={submitSearch}
             placeholder="Search components…"
-            width={270}
+            width={300}
             sx={{ bgcolor: colors.canvas }}
             inputProps={{ 'aria-label': 'Search components' }}
-            endAdornment={bomButton}
+            endAdornment={<>{paletteHint}{bomButton}</>}
           />
-        ) : bomButton}
+        ) : (
+          <>
+            {/* Mobile: the palette is the search */}
+            <IconButton size="small" onClick={onOpenPalette} aria-label="Search" sx={{ color: colors.textSecondary }}>
+              <Search size={19} />
+            </IconButton>
+            {bomButton}
+          </>
+        )}
         <BomCheckDialog open={bomOpen} onClose={() => setBomOpen(false)} />
+        <CommandPalette
+          open={paletteOpen}
+          onClose={onClosePalette}
+          onCheckBom={() => setBomOpen(true)}
+          onShowShortcuts={onShowShortcuts}
+        />
 
         {/* Voice command — add/remove stock hands-free */}
         <VoiceCommandButton />
@@ -174,6 +215,11 @@ const Navbar = ({ onMenuClick, onToggleCollapse, collapsed, sidebarWidth }) => {
               Settings
             </MenuItem>
           )}
+          <MenuItem onClick={() => { setAnchorEl(null); onShowShortcuts?.(); }}>
+            <ListItemIcon><Keyboard size={18} /></ListItemIcon>
+            Keyboard shortcuts
+            <Kbd sx={{ ml: 'auto' }}>?</Kbd>
+          </MenuItem>
           <Divider />
           <MenuItem
             onClick={() => { setAnchorEl(null); logout(); }}

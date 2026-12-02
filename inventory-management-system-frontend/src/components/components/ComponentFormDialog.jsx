@@ -10,7 +10,7 @@ import { colors } from '../../theme/tokens';
 
 const emptyForm = {
   componentName: '', categoryId: '', type: '', value: '', quantity: 0, minimumQuantity: 0, unitPrice: '',
-  location: '', rackNo: '', status: 'ACTIVE', description: '',
+  location: '', rackNo: '', shelfNo: '', binNo: '', status: 'ACTIVE', description: '',
 };
 
 // Sentinel value for the "create a new category" row in the category dropdown.
@@ -33,6 +33,7 @@ const formFromRow = (row) => ({
   quantity: row.quantity ?? 0, minimumQuantity: row.minimumQuantity ?? 0,
   unitPrice: row.unitPrice ?? '', location: row.location || '',
   rackNo: row.rackNo || '',
+  shelfNo: row.shelfNo ?? '', binNo: row.binNo ?? '',
   status: row.status || 'ACTIVE', description: row.description || '',
 });
 
@@ -136,6 +137,9 @@ const ComponentFormDialog = ({
         // Blank means "no price known", which is not the same as free. Sending null
         // keeps the component out of the valuation instead of valuing it at zero.
         unitPrice: form.unitPrice === '' || form.unitPrice === null ? null : Number(form.unitPrice),
+        // Blank shelf/bin = "on the rack, exact bin not recorded" — shown on the rack in 3D.
+        shelfNo: form.shelfNo === '' || form.shelfNo == null ? null : Number(form.shelfNo),
+        binNo: form.binNo === '' || form.binNo == null ? null : Number(form.binNo),
       };
       delete payload.itemCode;
       // Named in the confirmation so a component landing somewhere other than the
@@ -220,6 +224,21 @@ const ComponentFormDialog = ({
                 inputProps={{ maxLength: 50 }}
                 helperText="Numbers or text — entered by you, not generated."
                 value={form.rackNo} onChange={(e) => setForm({ ...form, rackNo: e.target.value })}
+              />
+            </Grid>
+            {/* Shelf + bin pin the part to one bin in the 3D storage view. */}
+            <Grid item xs={6} sm={3}>
+              <TextField
+                label="Shelf" type="number" fullWidth inputProps={{ min: 1, max: 50 }}
+                helperText="1 = bottom shelf"
+                value={form.shelfNo} onChange={(e) => setForm({ ...form, shelfNo: e.target.value })}
+              />
+            </Grid>
+            <Grid item xs={6} sm={3}>
+              <TextField
+                label="Bin" type="number" fullWidth inputProps={{ min: 1, max: 100 }}
+                helperText="1 = leftmost bin"
+                value={form.binNo} onChange={(e) => setForm({ ...form, binNo: e.target.value })}
               />
             </Grid>
             <Grid item xs={12} sm={6}><TextField label="Warehouse Location" fullWidth placeholder="e.g. Rack A-12 / Bin 04"

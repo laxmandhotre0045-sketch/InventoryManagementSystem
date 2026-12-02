@@ -16,6 +16,9 @@ public interface ComponentRepository extends JpaRepository<ComponentItem, Long>,
 
     List<ComponentItem> findByCreatedAtBetween(java.time.LocalDateTime from, java.time.LocalDateTime to);
 
+    /** Every component still on the shelves — the 3D storage view's source. */
+    List<ComponentItem> findByStatusNot(ComponentStatus status);
+
     /** Every component in a category, archived included — the delete guard's basis. */
     long countByCategoryId(Long categoryId);
 

@@ -16,6 +16,8 @@ import { MetricCard, ChartCard, StatusBadge, EmptyState } from '../components/ui
 import { colors } from '../theme/tokens';
 
 import { formatCurrency as currency } from '../utils/currency';
+import { downloadCsv } from '../utils/csv';
+import StorageGlanceCard from '../components/dashboard/StorageGlanceCard';
 
 const num = (n) => Number(n || 0).toLocaleString();
 
@@ -94,27 +96,6 @@ const rowSx = {
 };
 
 const metaSx = { display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: '0.75rem', color: colors.textMuted };
-
-// RFC 4180 quoting so names containing commas, quotes or newlines survive Excel.
-const csvCell = (value) => {
-  const s = value === null || value === undefined ? '' : String(value);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-const downloadCsv = (filename, rows) => {
-  // BOM so Excel reads the file as UTF-8 (₹ and accented names stay intact).
-  const blob = new Blob(['﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], {
-    type: 'text/csv;charset=utf-8;',
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
 
 // Timeline completion from status + date range (never fabricated).
 const completionOf = (p) => {
@@ -531,6 +512,9 @@ const DashboardPage = () => {
           </ChartCard>
         </Grid>
       </Grid>
+
+      {/* Mini front view of every rack — hides itself if the layout endpoint fails. */}
+      <StorageGlanceCard sx={{ ...brightPanelSx, mb: 2 }} />
 
       {/* Recent activity + (projects, recently added) */}
       <Grid container spacing={2}>

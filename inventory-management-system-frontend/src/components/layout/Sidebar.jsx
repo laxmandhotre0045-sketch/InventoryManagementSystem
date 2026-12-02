@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
-  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight,
+  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -21,6 +21,7 @@ const menuItems = [
   { label: 'Equipment', path: '/equipment', icon: Cpu, roles: ['ADMIN', 'USER'] },
   { label: 'Components', path: '/components', icon: CircuitBoard, roles: ['ADMIN', 'USER'] },
   { label: 'Categories', path: '/component-categories', icon: LayoutGrid, roles: ['ADMIN', 'USER'] },
+  { label: 'Storage 3D', path: '/storage-3d', icon: Warehouse, roles: ['ADMIN', 'USER'] },
   { label: 'Inventory', path: '/inventory', icon: Boxes, roles: ['ADMIN'] },
   { label: 'Projects', path: '/projects', icon: FolderKanban, roles: ['ADMIN', 'USER'] },
   { label: 'Purchases', path: '/purchases', icon: ShoppingCart, roles: ['ADMIN'] },

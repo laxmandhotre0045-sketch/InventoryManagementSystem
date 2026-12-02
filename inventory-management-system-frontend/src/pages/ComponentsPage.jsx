@@ -5,7 +5,7 @@ import {
   IconButton, TextField, MenuItem, Snackbar, Alert, Grid, Tooltip, Chip, InputAdornment,
 } from '@mui/material';
 import {
-  Plus, Pencil, Trash2, RotateCcw, Filter, X, AlertTriangle, CircuitBoard, Search, Eye, FolderInput, FolderOpen,
+  Plus, Pencil, Trash2, RotateCcw, Filter, X, AlertTriangle, CircuitBoard, Search, Eye, FolderInput, FolderOpen, ScanSearch,
 } from 'lucide-react';
 import {
   getComponents, deleteComponent, restoreComponent, getLowStockComponents,
@@ -21,6 +21,7 @@ import MoveComponentsDialog from '../components/components/MoveComponentsDialog'
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 import { formatCurrency as currency } from '../utils/currency';
+import { formatLocation, formatShelfBin, locateIn3dPath } from '../utils/location';
 import { colors } from '../theme/tokens';
 
 /**
@@ -245,11 +246,18 @@ const ComponentsPage = () => {
       ),
     },
     {
-      field: 'rackNo', headerName: 'Rack No',
+      // Rack, plus shelf/bin when recorded: "A1 · S2-B3".
+      field: 'rackNo', headerName: 'Location',
+      exportValue: (row) => formatLocation(row),
       render: (row) => (row.rackNo
         ? (
-          <Box component="span" sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: colors.primary }}>
-            {row.rackNo}
+          <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+            <Box component="span" sx={{ fontWeight: 600, color: colors.primary }}>{row.rackNo}</Box>
+            {formatShelfBin(row) && (
+              <Box component="span" sx={{ color: colors.textSecondary, fontVariantNumeric: 'tabular-nums' }}>
+                {' · '}{formatShelfBin(row)}
+              </Box>
+            )}
           </Box>
         )
         : <Box component="span" sx={{ color: colors.textMuted }}>—</Box>),
@@ -291,6 +299,7 @@ const ComponentsPage = () => {
     },
     {
       field: 'status', headerName: 'Status',
+      exportValue: (row) => (row.status === 'ARCHIVED' ? 'Archived' : availabilityOf(row) === 'available' ? 'Available' : 'Not Available'),
       render: (row) => (row.status === 'ARCHIVED'
         ? <StatusBadge status="cancelled" label="Archived" />
         : <StatusBadge status={availabilityOf(row)} />),
@@ -376,6 +385,8 @@ const ComponentsPage = () => {
       <DataTable
         columns={columns} rows={rows} loading={loading} page={page} rowsPerPage={size}
         totalElements={total} onPageChange={setPage} onRowsPerPageChange={(s) => { setSize(s); setPage(0); }}
+        title={loading ? 'Components' : `${total.toLocaleString()} component${total === 1 ? '' : 's'}`}
+        exportFileName="components"
         emptyState={{
           icon: CircuitBoard,
           title: 'No components found',
@@ -388,6 +399,15 @@ const ComponentsPage = () => {
             <Tooltip title="Details & specifications">
               <IconButton size="small" onClick={() => setDetail(row)}><Eye size={16} /></IconButton>
             </Tooltip>
+            {/* Jump to the drawer in the 3D storage view — only for parts with a rack. */}
+            {row.rackNo && (
+              <Tooltip title="Locate in 3D">
+                <IconButton size="small" sx={{ color: colors.primary }} onClick={() => navigate(locateIn3dPath(row.id))}
+                  aria-label={`Locate ${row.componentName} in 3D storage`}>
+                  <ScanSearch size={16} />
+                </IconButton>
+              </Tooltip>
+            )}
             <Tooltip title="Edit">
               <span>
                 <IconButton size="small" onClick={() => openEdit(row)} disabled={!writeAccess}><Pencil size={16} /></IconButton>

@@ -86,6 +86,16 @@ public class ComponentRequest {
     @Size(max = 50, message = "Rack no must be at most 50 characters")
     private String rackNo;
 
+    @Schema(description = "Shelf on the rack, 1 = bottom shelf", example = "2")
+    @jakarta.validation.constraints.Min(value = 1, message = "Shelf must be 1 or more")
+    @jakarta.validation.constraints.Max(value = 50, message = "Shelf must be at most 50")
+    private Integer shelfNo;
+
+    @Schema(description = "Bin on the shelf, 1 = leftmost bin", example = "3")
+    @jakarta.validation.constraints.Min(value = 1, message = "Bin must be 1 or more")
+    @jakarta.validation.constraints.Max(value = 100, message = "Bin must be at most 100")
+    private Integer binNo;
+
     /**
      * Optional. When omitted on create the entity defaults to ACTIVE; when omitted
      * on update the existing status is preserved — keeping older clients working.

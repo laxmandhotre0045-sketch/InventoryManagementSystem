@@ -1,0 +1,711 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Alert, Box, Button, Chip, Collapse, Fade, IconButton, Skeleton, Snackbar, Tab, Tabs, TextField,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+} from '@mui/material';
+import {
+  Archive, Box as BoxIcon, Camera, Copy, Crosshair, ExternalLink, Eye, Gauge, IndianRupee, Keyboard,
+  Layers, Maximize2, Minimize2, Minus, Move3d, PackageOpen, Pencil, Plus, Printer, RotateCcw, RotateCw,
+  Search, Trash2, TriangleAlert, View, Warehouse, X,
+} from 'lucide-react';
+import { MetricCard, PageHeader } from '../components/ui';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { createWarehouse } from '../components/storage3d/warehouseScene';
+import CabinetFrontView from '../components/storage3d/CabinetFrontView';
+import RackFormDialog, { emptyRackForm, rackToForm } from '../components/storage3d/RackFormDialog';
+import { printRackLabels } from '../components/storage3d/printLabels';
+import {
+  STOCK, heatColor, hexCss, itemStock, matchesQuery, rackStats, slotCode, slotValue,
+} from '../components/storage3d/rackModel';
+import {
+  createStorageRack, deleteStorageRack, getRackLayout, updateStorageRack,
+} from '../api/storageRackApi';
+import { useAuth } from '../auth/AuthContext';
+import { canWrite } from '../utils/roleUtils';
+import { formatCurrency } from '../utils/currency';
+import { colors, shadows } from '../theme/tokens';
+
+const MODES = [
+  { id: 'real', label: 'Realistic', icon: Eye, hint: 'Clear drawers with their labels, like the real cabinets' },
+  { id: 'stock', label: 'Stock health', icon: TriangleAlert, hint: 'Colour each drawer by its worst stock level' },
+  { id: 'value', label: 'Value heatmap', icon: IndianRupee, hint: 'Where the money sits — quantity × unit price' },
+  { id: 'fill', label: 'Occupancy', icon: Gauge, hint: 'Used vs empty drawers — find free space' },
+];
+
+const glass = {
+  bgcolor: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(10px)', border: `1px solid ${colors.border}`,
+  borderRadius: '10px', boxShadow: shadows.sm,
+};
+
+const isTyping = (e) => {
+  const t = e.target;
+  return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+};
+
+/**
+ * Storage 3D — a digital twin of the parts organisers. The scene lives in
+ * warehouseScene.js (plain three.js); this page owns the data, search, panels and tools.
+ *
+ * Deep links:
+ *   ?component=<id>                 fly to that component's drawer (from Components / Ctrl+K)
+ *   ?rack=<code>[&shelf=&bin=]      fly to a unit, or straight into one drawer (QR labels)
+ */
+const Storage3DPage = () => {
+  const { role } = useAuth();
+  const writeAccess = canWrite(role);
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const stageRef = useRef(null);
+  const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const searchRef = useRef(null);
+  const firstLoad = useRef(true);
+
+  const [layout, setLayout] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [hover, setHover] = useState(null);
+  const [focusedRack, setFocusedRack] = useState(null);
+  const [mode, setMode] = useState(() => localStorage.getItem('storage3d.mode') || 'real');
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [tab, setTab] = useState(0);
+  const [rackForm, setRackForm] = useState(null); // null = closed
+  const [toDelete, setToDelete] = useState(null);
+  const [showKeys, setShowKeys] = useState(false);
+  const [toast, setToast] = useState('');
+
+  // ---- scene lifecycle: create once, dispose on leave --------------------------------
+  useEffect(() => {
+    const wh = createWarehouse(mountRef.current, {
+      onSelect: (s) => { setSelected(s); if (s) { setFocusedRack(s.rackCode); setTab(0); } },
+      onHover: setHover,
+      onRackFocus: setFocusedRack,
+    });
+    sceneRef.current = wh;
+    wh.setViewMode(localStorage.getItem('storage3d.mode') || 'real');
+    return () => { wh.dispose(); sceneRef.current = null; };
+  }, []);
+
+  const load = useCallback(async ({ keepCamera = false } = {}) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await getRackLayout();
+      setLayout({ ...res.data, keepCamera });
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load the storage layout.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  // Push data into the scene whenever it changes, then honour the deep link once.
+  useEffect(() => {
+    if (!layout || !sceneRef.current) return undefined;
+    sceneRef.current.setLayout(layout, { keepCamera: layout.keepCamera });
+    if (!firstLoad.current) return undefined;
+    firstLoad.current = false;
+    const id = params.get('component');
+    const rack = params.get('rack');
+    const shelf = Number(params.get('shelf'));
+    const bin = Number(params.get('bin'));
+    if (!id && !rack) return undefined;
+    // Let the units rise first, then fly.
+    const t = setTimeout(() => {
+      const s = sceneRef.current;
+      if (!s) return;
+      if (id && !s.locate(Number(id))) setToast('That component is not in any storage unit yet.');
+      if (!id && rack) {
+        const ok = shelf && bin ? s.openSlot(rack, shelf, bin) : s.focusRack(rack);
+        if (!ok && !s.focusRack(rack)) setToast(`Unit ${rack} not found.`);
+      }
+    }, 1300);
+    return () => clearTimeout(t);
+  }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- derived data -------------------------------------------------------------------
+  const racks = useMemo(() => layout?.racks || [], [layout]);
+  const statsByRack = useMemo(() => new Map(racks.map((r) => [r.code, rackStats(r)])), [racks]);
+  const totals = useMemo(() => {
+    const t = { units: racks.length, drawers: 0, used: 0, low: 0, out: 0, value: 0, unplaced: 0 };
+    for (const r of racks) {
+      const s = statsByRack.get(r.code);
+      t.drawers += s.drawers; t.used += s.used; t.low += s.low; t.out += s.out; t.value += s.value;
+      t.unplaced += r.unplaced?.length || 0;
+    }
+    return t;
+  }, [racks, statsByRack]);
+  const maxValue = useMemo(() => {
+    let m = 1;
+    for (const r of racks) for (const s of r.slots) m = Math.max(m, slotValue(s.components));
+    return m;
+  }, [racks]);
+
+  const allItems = useMemo(() => {
+    const out = [];
+    for (const r of racks) {
+      for (const s of r.slots) for (const c of s.components) out.push({ ...c, rackCode: r.code, shelf: s.shelf, bin: s.bin });
+      for (const c of r.unplaced) out.push({ ...c, rackCode: r.code, shelf: null, bin: null });
+    }
+    return out;
+  }, [racks]);
+
+  const q = query.trim().toLowerCase();
+  const filterFn = useMemo(() => (q ? (c) => matchesQuery(c, q) : null), [q]);
+  const hits = useMemo(() => (q ? allItems.filter(filterFn).slice(0, 60) : []), [allItems, filterFn, q]);
+  useEffect(() => { sceneRef.current?.setFilter(filterFn); }, [filterFn, layout]);
+
+  const frontRack = racks.find((r) => r.code === (selected?.rackCode || focusedRack)) || null;
+
+  // ---- actions ------------------------------------------------------------------------
+  const changeMode = (m) => {
+    if (!m) return;
+    setMode(m);
+    localStorage.setItem('storage3d.mode', m);
+    sceneRef.current?.setViewMode(m);
+  };
+
+  const locate = (c) => {
+    sceneRef.current?.locate(c.id);
+    setParams({ component: String(c.id) }, { replace: true });
+  };
+
+  const resetView = () => {
+    sceneRef.current?.resetView();
+    setSelected(null);
+    setFocusedRack(null);
+    setParams({}, { replace: true });
+  };
+
+  const closeDrawer = () => { sceneRef.current?.closeAll(); setSelected(null); };
+
+  const toggleRotate = () => {
+    const next = !autoRotate;
+    setAutoRotate(next);
+    sceneRef.current?.setAutoRotate(next);
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else stageRef.current?.requestFullscreen?.();
+  };
+  useEffect(() => {
+    const onFs = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const snapshot = () => {
+    const url = sceneRef.current?.screenshot();
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `storage-3d-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
+    a.click();
+    setToast('Snapshot saved');
+  };
+
+  const copyLocation = async (s) => {
+    const text = slotCode(s.rackCode, s.shelf, s.bin);
+    try { await navigator.clipboard.writeText(text); setToast(`Copied ${text}`); } catch { setToast(text); }
+  };
+
+  const printLabels = async (rack) => {
+    try { await printRackLabels(rack); } catch (e) { setToast(e.message); }
+  };
+
+  // Keyboard: / search · Esc close · R reset · F fullscreen · A auto-rotate · 1–4 modes · +/- zoom
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTyping(e)) { if (e.key === 'Escape') e.target.blur(); return; }
+      const k = e.key.toLowerCase();
+      if (k === '/') { e.preventDefault(); setTab(0); searchRef.current?.focus(); }
+      else if (k === 'escape') closeDrawer();
+      else if (k === 'r') resetView();
+      else if (k === 'f') toggleFullscreen();
+      else if (k === 'a') toggleRotate();
+      else if (k === '+' || k === '=') sceneRef.current?.zoom(0.75);
+      else if (k === '-') sceneRef.current?.zoom(1.33);
+      else if (['1', '2', '3', '4'].includes(k)) changeMode(MODES[Number(k) - 1].id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }); // re-bind each render so handlers see fresh state
+
+  // ---- unit registration (admin) ------------------------------------------------------
+  const saveRack = async (f) => {
+    const num = (v) => (v === '' || v == null ? null : Number(v));
+    const payload = {
+      code: f.code.trim(), name: f.name, style: f.style, frameColor: f.frameColor, rowLayout: f.rowLayout,
+      stackOn: f.stackOn || null, shelves: 1, binsPerShelf: 1, // server derives these from rowLayout
+      posX: f.stackOn ? null : num(f.posX), posZ: f.stackOn ? null : num(f.posZ),
+      rotationDeg: f.stackOn ? null : num(f.rotationDeg), notes: f.notes,
+    };
+    try {
+      if (f.id) await updateStorageRack(f.id, payload); else await createStorageRack(payload);
+      setRackForm(null);
+      setToast(`Unit ${payload.code} saved`);
+      firstLoad.current = false;
+      load();
+    } catch (err) {
+      setToast(err.response?.data?.message || 'Could not save the unit.');
+    }
+  };
+
+  const removeRack = async () => {
+    const r = toDelete;
+    try {
+      await deleteStorageRack(r.id);
+      setToast(`Unit ${r.code} removed from the 3D view (parts keep their Rack No)`);
+      setToDelete(null);
+      load({ keepCamera: true });
+    } catch (err) {
+      setToast(err.response?.data?.message || 'Could not delete the unit.');
+    }
+  };
+
+  const legend = mode === 'value'
+    ? (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <span>Low</span>
+        <Box sx={{ width: 120, height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${[0, 0.25, 0.5, 0.75, 1].map((t) => hexCss(heatColor(t))).join(',')})` }} />
+        <span>High · max {formatCurrency(maxValue)}</span>
+      </Box>
+    )
+    : (
+      <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+        {(mode === 'fill'
+          ? [{ label: 'Used', color: '#2F5FA3' }, { label: 'Free', color: '#E4E2DD' }]
+          : Object.values(STOCK)
+        ).map((s) => (
+          <Box key={s.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
+            <Box sx={{ width: 10, height: 10, borderRadius: mode === 'real' ? '50%' : '3px', bgcolor: s.color }} />{s.label}
+          </Box>
+        ))}
+      </Box>
+    );
+
+  const occupancy = totals.drawers ? Math.round((totals.used / totals.drawers) * 100) : 0;
+
+  return (
+    <Box>
+      <PageHeader
+        title="Storage 3D"
+        subtitle="A live digital twin of every cabinet and drawer — find any part in seconds."
+        icon={Warehouse}
+        actions={(
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Tooltip title="Keyboard shortcuts">
+              <IconButton onClick={() => setShowKeys(true)} sx={{ border: `1px solid ${colors.border}`, borderRadius: '8px' }}>
+                <Keyboard size={17} />
+              </IconButton>
+            </Tooltip>
+            <Button variant="outlined" startIcon={<RotateCcw size={16} />} onClick={resetView}>Reset view</Button>
+            {writeAccess && (
+              <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setRackForm({ ...emptyRackForm })}>
+                Add unit
+              </Button>
+            )}
+          </Box>
+        )}
+      />
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => load()}>Retry</Button>}>
+          {error}
+        </Alert>
+      )}
+
+      {/* ---- KPI strip ---- */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(5, 1fr)' }, gap: 1.5, mb: 2 }}>
+        <MetricCard icon={Archive} title="Storage units" value={totals.units} caption={`${totals.drawers} drawers`} tone="primary" loading={loading && !layout} />
+        <MetricCard icon={Layers} title="Occupancy" value={`${occupancy}%`} caption={`${totals.used} used · ${totals.drawers - totals.used} free`} tone="purple" loading={loading && !layout} />
+        <MetricCard icon={TriangleAlert} title="Low stock drawers" value={totals.low} caption="At or below minimum" tone="warning" loading={loading && !layout} />
+        <MetricCard icon={PackageOpen} title="Empty-stock drawers" value={totals.out} caption="Quantity is zero" tone="danger" loading={loading && !layout} />
+        <MetricCard icon={IndianRupee} title="Stock value" value={formatCurrency(totals.value)} valueSize="1.25rem" caption="In placed drawers" tone="success" loading={loading && !layout} />
+      </Box>
+
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) 360px' }, gap: 2 }}>
+        {/* ---- 3D stage ---- */}
+        <Box
+          ref={stageRef}
+          sx={{
+            position: 'relative', height: fullscreen ? '100vh' : { xs: 460, md: 'calc(100vh - 330px)' }, minHeight: 460,
+            borderRadius: fullscreen ? 0 : 3, overflow: 'hidden', border: `1px solid ${colors.border}`,
+            background: 'radial-gradient(ellipse at 50% 30%, #FBFAF8 0%, #F3F2EF 70%)',
+          }}
+        >
+          <Box ref={mountRef} sx={{ position: 'absolute', inset: 0 }} />
+
+          {loading && !layout && (
+            <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+              <Box sx={{ textAlign: 'center' }}>
+                <Box sx={{
+                  width: 46, height: 46, mx: 'auto', mb: 1.5, borderRadius: '12px', display: 'grid', placeItems: 'center',
+                  bgcolor: colors.primarySoft, color: colors.primary,
+                  animation: 'spin3d 1.6s ease-in-out infinite',
+                  '@keyframes spin3d': { '0%': { transform: 'perspective(200px) rotateY(0)' }, '100%': { transform: 'perspective(200px) rotateY(360deg)' } },
+                  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                }}>
+                  <BoxIcon size={22} />
+                </Box>
+                <Typography sx={{ fontSize: '0.8125rem', color: colors.textSecondary }}>Building your storage room…</Typography>
+              </Box>
+            </Box>
+          )}
+
+          {!loading && layout && racks.length === 0 && (
+            <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+              <Box sx={{ ...glass, p: 3, maxWidth: 380, textAlign: 'center' }}>
+                <Warehouse size={28} color={colors.primary} />
+                <Typography sx={{ fontWeight: 700, mt: 1 }}>No storage units yet</Typography>
+                <Typography sx={{ fontSize: '0.8125rem', color: colors.textSecondary, mt: 0.5, mb: 2 }}>
+                  Add a cabinet, or set a Rack No on any component and it will appear here automatically.
+                </Typography>
+                {writeAccess && <Button variant="contained" startIcon={<Plus size={16} />} onClick={() => setRackForm({ ...emptyRackForm })}>Add your first unit</Button>}
+              </Box>
+            </Box>
+          )}
+
+          {/* View modes */}
+          <Box sx={{ position: 'absolute', left: 12, top: 12, ...glass, p: 0.5 }}>
+            <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => changeMode(v)}
+              sx={{ '& .MuiToggleButton-root': { border: 0, borderRadius: '7px !important', px: 1.25, py: 0.5, gap: 0.6, fontSize: '0.75rem', textTransform: 'none' } }}>
+              {MODES.map((m, i) => (
+                <Tooltip key={m.id} title={`${m.hint} (${i + 1})`}>
+                  <ToggleButton value={m.id} aria-label={m.label}>
+                    <m.icon size={14} />
+                    <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{m.label}</Box>
+                  </ToggleButton>
+                </Tooltip>
+              ))}
+            </ToggleButtonGroup>
+          </Box>
+
+          {/* Camera tools */}
+          <Box sx={{ position: 'absolute', right: 12, top: 12, ...glass, p: 0.5, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+            {[
+              { t: 'Perspective', i: Move3d, f: () => sceneRef.current?.setCamera('iso') },
+              { t: 'Front', i: View, f: () => sceneRef.current?.setCamera('front') },
+              { t: 'Top-down', i: Layers, f: () => sceneRef.current?.setCamera('top') },
+              null,
+              { t: 'Zoom in (+)', i: Plus, f: () => sceneRef.current?.zoom(0.75) },
+              { t: 'Zoom out (−)', i: Minus, f: () => sceneRef.current?.zoom(1.33) },
+              null,
+              { t: autoRotate ? 'Stop turntable (A)' : 'Turntable (A)', i: RotateCw, f: toggleRotate, on: autoRotate },
+              { t: 'Save snapshot', i: Camera, f: snapshot },
+              { t: fullscreen ? 'Exit full screen (F)' : 'Full screen (F)', i: fullscreen ? Minimize2 : Maximize2, f: toggleFullscreen },
+            ].map((b, i) => (b ? (
+              <Tooltip key={b.t} title={b.t} placement="left">
+                <IconButton size="small" onClick={b.f} aria-label={b.t}
+                  sx={{ borderRadius: '7px', color: b.on ? colors.primary : colors.textSecondary, bgcolor: b.on ? colors.primarySoft : 'transparent' }}>
+                  <b.i size={16} />
+                </IconButton>
+              </Tooltip>
+            ) : <Box key={`sep${i}`} sx={{ height: '1px', bgcolor: colors.border, mx: 0.5 }} />))}
+          </Box>
+
+          {/* Hover tooltip that follows the pointer */}
+          {hover && (
+            <Box sx={{
+              position: 'absolute', left: Math.min(hover.x + 16, (mountRef.current?.clientWidth || 600) - 260), top: Math.max(hover.y - 12, 8),
+              ...glass, px: 1.5, py: 1, fontSize: '0.78rem', pointerEvents: 'none', width: 240, zIndex: 2,
+            }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 700 }}>
+                <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: STOCK[hover.stock].color }} />
+                {slotCode(hover.rackCode, hover.shelf, hover.bin)}
+              </Box>
+              <Box sx={{ color: colors.textSecondary, mt: 0.25, whiteSpace: 'pre-line' }}>
+                {hover.components.length
+                  ? hover.components.slice(0, 3).map((c) => `${c.componentName} · ${c.quantity ?? 0}`).join('\n')
+                  : 'Empty drawer'}
+                {hover.components.length > 3 ? `\n+${hover.components.length - 3} more` : ''}
+              </Box>
+              {hover.value > 0 && <Box sx={{ mt: 0.25, color: colors.textMuted }}>{formatCurrency(hover.value)}</Box>}
+            </Box>
+          )}
+
+          {/* Legend + hint */}
+          <Box sx={{ position: 'absolute', left: 12, bottom: 12, ...glass, px: 1.5, py: 0.75, fontSize: '0.72rem', color: colors.textSecondary }}>
+            {legend}
+          </Box>
+          <Box sx={{ position: 'absolute', right: 12, bottom: 12, ...glass, px: 1.25, py: 0.6, fontSize: '0.7rem', color: colors.textMuted, display: { xs: 'none', md: 'block' } }}>
+            Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click a unit
+          </Box>
+        </Box>
+
+        {/* ---- side panel ---- */}
+        <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
+          {/* Selected drawer */}
+          <Collapse in={!!selected} unmountOnExit>
+            {selected && (
+              <Box sx={{ p: 2, borderRadius: 3, border: `1px solid ${colors.accent}55`, bgcolor: colors.paper, boxShadow: '0 12px 28px -16px rgba(224,138,34,0.55)' }}>
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1, mb: 1 }}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontSize: '0.7rem', fontWeight: 600, color: colors.accent, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Open drawer</Typography>
+                    <Typography sx={{ fontWeight: 700, fontFamily: 'ui-monospace, Consolas, monospace' }}>
+                      {slotCode(selected.rackCode, selected.shelf, selected.bin)}
+                    </Typography>
+                    <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary }}>
+                      {selected.rackName || `Unit ${selected.rackCode}`} · Shelf {selected.shelf} · Bin {selected.bin}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex' }}>
+                    <Tooltip title="Copy location"><IconButton size="small" onClick={() => copyLocation(selected)}><Copy size={15} /></IconButton></Tooltip>
+                    <Tooltip title="Close (Esc)"><IconButton size="small" onClick={closeDrawer}><X size={16} /></IconButton></Tooltip>
+                  </Box>
+                </Box>
+                {selected.components.length === 0 && (
+                  <Typography sx={{ fontSize: '0.8rem', color: colors.textMuted, py: 1 }}>
+                    This drawer is empty. Set Rack <b>{selected.rackCode}</b>, Shelf <b>{selected.shelf}</b>, Bin <b>{selected.bin}</b> on a component to file it here.
+                  </Typography>
+                )}
+                <Box sx={{ display: 'grid', gap: 1, maxHeight: 300, overflowY: 'auto' }}>
+                  {selected.components.map((c, i) => {
+                    const st = itemStock(c);
+                    return (
+                      <Fade in key={c.id} style={{ transitionDelay: `${i * 60}ms` }}>
+                        <Box sx={{
+                          p: 1.25, borderRadius: 2, border: `1px solid ${c.id === selected.componentId ? colors.accent : colors.border}`,
+                          bgcolor: c.id === selected.componentId ? colors.accentSoft : 'transparent',
+                        }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'flex-start' }}>
+                            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, minWidth: 0 }}>{c.componentName}</Typography>
+                            <Tooltip title="Open in Components">
+                              <IconButton size="small" sx={{ mt: -0.5, mr: -0.5 }} onClick={() => navigate(`/components?q=${encodeURIComponent(c.componentName)}`)}>
+                                <ExternalLink size={14} />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
+                            <Chip size="small" label={`${c.quantity ?? 0} ${c.unit || 'pcs'}`}
+                              sx={{ bgcolor: STOCK[st].color, color: '#fff', fontWeight: 600, height: 22 }} />
+                            {c.minimumQuantity != null && (
+                              <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted }}>min {c.minimumQuantity}</Typography>
+                            )}
+                            <Typography sx={{ fontSize: '0.72rem', color: colors.textSecondary }}>
+                              {[c.category, c.type, c.value].filter(Boolean).join(' › ')}
+                            </Typography>
+                          </Box>
+                          {c.itemCode && <Typography sx={{ fontSize: '0.68rem', color: colors.textMuted, mt: 0.5, fontFamily: 'ui-monospace, Consolas, monospace' }}>{c.itemCode}</Typography>}
+                        </Box>
+                      </Fade>
+                    );
+                  })}
+                </Box>
+                {selected.value > 0 && (
+                  <Typography sx={{ mt: 1, fontSize: '0.75rem', color: colors.textSecondary }}>
+                    Drawer value <b>{formatCurrency(selected.value)}</b>
+                  </Typography>
+                )}
+              </Box>
+            )}
+          </Collapse>
+
+          <Box sx={{ borderRadius: 3, border: `1px solid ${colors.border}`, bgcolor: colors.paper, overflow: 'hidden' }}>
+            <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth"
+              sx={{ minHeight: 42, borderBottom: `1px solid ${colors.border}`, '& .MuiTab-root': { minHeight: 42, textTransform: 'none', fontSize: '0.8125rem' } }}>
+              <Tab icon={<Search size={14} />} iconPosition="start" label="Find a part" />
+              <Tab icon={<Archive size={14} />} iconPosition="start" label={`Units (${racks.length})`} />
+            </Tabs>
+
+            {tab === 0 && (
+              <Box sx={{ p: 2 }}>
+                <TextField
+                  inputRef={searchRef}
+                  fullWidth size="small" placeholder="Name, value, code…  ( / )"
+                  value={query} onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) locate(hits[0]); }}
+                  InputProps={{
+                    startAdornment: <Search size={16} style={{ marginRight: 8, color: colors.textMuted }} />,
+                    endAdornment: query && <IconButton size="small" onClick={() => setQuery('')}><X size={14} /></IconButton>,
+                  }}
+                />
+                {!q && (
+                  <Typography sx={{ mt: 1.5, fontSize: '0.78rem', color: colors.textMuted, lineHeight: 1.6 }}>
+                    Type to ghost every drawer that does not match. Press <b>Enter</b> to fly to the first hit, or click a drawer in the room.
+                  </Typography>
+                )}
+                {q && (
+                  <Box sx={{ mt: 1.5, maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 0.25 }}>
+                    <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted, mb: 0.5 }}>
+                      {hits.length === 60 ? '60+' : hits.length} match{hits.length === 1 ? '' : 'es'}
+                    </Typography>
+                    {hits.length === 0 && <Typography sx={{ fontSize: '0.8rem', color: colors.textMuted }}>No part matches “{query}”.</Typography>}
+                    {hits.map((c) => (
+                      <Box key={`${c.id}-${c.rackCode}`} component="button" type="button" onClick={() => locate(c)}
+                        sx={{
+                          display: 'flex', gap: 1, alignItems: 'center', textAlign: 'left', border: 0, bgcolor: 'transparent', p: 1, borderRadius: 1.5, cursor: 'pointer',
+                          transition: 'background-color .15s ease', '&:hover': { bgcolor: colors.hover }, '&:hover .go': { opacity: 1, transform: 'none' },
+                        }}>
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: STOCK[itemStock(c)].color, flex: 'none' }} />
+                        <Box sx={{ minWidth: 0, flex: 1 }}>
+                          <Typography noWrap sx={{ fontSize: '0.8125rem', fontWeight: 600 }}>{c.componentName}</Typography>
+                          <Typography noWrap sx={{ fontSize: '0.72rem', color: colors.textSecondary, fontFamily: 'ui-monospace, Consolas, monospace' }}>
+                            {c.shelf ? slotCode(c.rackCode, c.shelf, c.bin) : `${c.rackCode} · drawer not set`} · {c.quantity ?? 0} {c.unit || ''}
+                          </Typography>
+                        </Box>
+                        <Crosshair className="go" size={15} color={colors.primary} style={{ opacity: 0, transform: 'translateX(-4px)', transition: 'all .15s ease' }} />
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+              </Box>
+            )}
+
+            {tab === 1 && (
+              <Box sx={{ p: 1.5, display: 'grid', gap: 0.75, maxHeight: 440, overflowY: 'auto' }}>
+                {loading && !layout && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={58} />)}
+                {racks.map((r) => {
+                  const s = statsByRack.get(r.code);
+                  const pct = Math.round(s.occupancy * 100);
+                  const active = r.code === frontRack?.code;
+                  return (
+                    <Box key={r.code} sx={{
+                      p: 1.25, borderRadius: 2, border: `1px solid ${active ? colors.primary : colors.border}`,
+                      bgcolor: active ? colors.primarySoft : 'transparent', transition: 'all .15s ease',
+                      '&:hover': { borderColor: colors.borderStrong }, '&:hover .acts': { opacity: 1 },
+                    }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Box sx={{ width: 14, height: 30, borderRadius: '3px', bgcolor: r.frameColor || '#1F2023', flex: 'none', border: '1px solid rgba(0,0,0,0.12)' }} />
+                        <Box sx={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => sceneRef.current?.focusRack(r.code)}>
+                          <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700 }} noWrap>
+                            {r.code}{r.name ? <Box component="span" sx={{ fontWeight: 500, color: colors.textSecondary }}> · {r.name}</Box> : ''}
+                          </Typography>
+                          <Typography sx={{ fontSize: '0.7rem', color: r.registered ? colors.textSecondary : colors.warning }}>
+                            {s.drawers} drawers{r.stackOn ? ` · on ${r.stackOn}` : ''}{r.registered ? '' : ' · size not set'}
+                          </Typography>
+                        </Box>
+                        <Box className="acts" sx={{ display: 'flex', opacity: { xs: 1, md: 0.55 }, transition: 'opacity .15s ease' }}>
+                          <Tooltip title="Fly to unit"><IconButton size="small" onClick={() => sceneRef.current?.focusRack(r.code)}><Crosshair size={15} /></IconButton></Tooltip>
+                          <Tooltip title="Print drawer labels"><IconButton size="small" onClick={() => printLabels(r)}><Printer size={15} /></IconButton></Tooltip>
+                          {writeAccess && (
+                            <Tooltip title={r.registered ? 'Edit unit' : 'Set size & look'}>
+                              <IconButton size="small" onClick={() => setRackForm(rackToForm(r))}><Pencil size={15} /></IconButton>
+                            </Tooltip>
+                          )}
+                          {writeAccess && r.registered && (
+                            <Tooltip title="Remove from 3D view"><IconButton size="small" onClick={() => setToDelete(r)}><Trash2 size={15} /></IconButton></Tooltip>
+                          )}
+                        </Box>
+                      </Box>
+                      <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Box sx={{ flex: 1, height: 5, borderRadius: 3, bgcolor: '#EEECE8', overflow: 'hidden', display: 'flex' }}>
+                          <Box sx={{ width: `${pct}%`, bgcolor: colors.primary, transition: 'width .8s cubic-bezier(.4,0,.2,1)' }} />
+                        </Box>
+                        <Typography sx={{ fontSize: '0.68rem', color: colors.textMuted, width: 34, textAlign: 'right' }}>{pct}%</Typography>
+                        {s.low + s.out > 0 && (
+                          <Chip size="small" label={`${s.low + s.out} alert${s.low + s.out > 1 ? 's' : ''}`}
+                            sx={{ height: 18, fontSize: '0.65rem', bgcolor: colors.warningSoft, color: colors.warning }} />
+                        )}
+                      </Box>
+                    </Box>
+                  );
+                })}
+                {layout?.componentsWithoutRack > 0 && (
+                  <Typography sx={{ mt: 0.5, fontSize: '0.72rem', color: colors.textMuted }}>
+                    {layout.componentsWithoutRack} component(s) have no Rack No and are not shown.
+                  </Typography>
+                )}
+                {totals.unplaced > 0 && (
+                  <Typography sx={{ fontSize: '0.72rem', color: colors.warning }}>
+                    {totals.unplaced} part(s) are on a unit but have no shelf/bin yet.
+                  </Typography>
+                )}
+              </Box>
+            )}
+          </Box>
+        </Box>
+      </Box>
+
+      {/* ---- front view of the unit in focus ---- */}
+      <Collapse in={!!frontRack} unmountOnExit>
+        {frontRack && (
+          <Box sx={{ mt: 2, p: 2.5, borderRadius: 3, border: `1px solid ${colors.border}`, bgcolor: colors.paper }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2, flexWrap: 'wrap' }}>
+              <Box>
+                <Typography sx={{ fontWeight: 700 }}>Front view · {frontRack.code}{frontRack.name ? ` — ${frontRack.name}` : ''}</Typography>
+                <Typography sx={{ fontSize: '0.78rem', color: colors.textSecondary }}>
+                  Exactly as it stands in the room. Click a drawer to slide it out in 3D.
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button size="small" variant="outlined" startIcon={<Printer size={15} />} onClick={() => printLabels(frontRack)}>Print labels</Button>
+                {writeAccess && <Button size="small" variant="outlined" startIcon={<Pencil size={15} />} onClick={() => setRackForm(rackToForm(frontRack))}>Edit unit</Button>}
+                <IconButton size="small" onClick={() => { setFocusedRack(null); closeDrawer(); }}><X size={16} /></IconButton>
+              </Box>
+            </Box>
+            <CabinetFrontView
+              rack={frontRack}
+              selected={selected}
+              mode={mode}
+              filter={filterFn}
+              maxValue={maxValue}
+              onPick={(shelf, bin) => sceneRef.current?.openSlot(frontRack.code, shelf, bin)}
+            />
+          </Box>
+        )}
+      </Collapse>
+
+      <RackFormDialog
+        open={!!rackForm}
+        initial={rackForm}
+        otherRacks={racks.map((r) => r.code)}
+        onClose={() => setRackForm(null)}
+        onSave={saveRack}
+      />
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title={`Remove unit ${toDelete?.code}?`}
+        message="Only its size and look are removed. Components keep their Rack No, and the unit reappears with a default size while parts still reference it."
+        confirmText="Remove"
+        onConfirm={removeRack}
+        onCancel={() => setToDelete(null)}
+      />
+
+      {/* Shortcut sheet */}
+      <ShortcutSheet open={showKeys} onClose={() => setShowKeys(false)} />
+
+      <Snackbar open={!!toast} autoHideDuration={3500} onClose={() => setToast('')} message={toast}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
+    </Box>
+  );
+};
+
+const KEYS = [
+  ['/', 'Search parts'], ['Esc', 'Close drawer'], ['R', 'Reset view'], ['F', 'Full screen'],
+  ['A', 'Turntable'], ['1 – 4', 'View modes'], ['+ / −', 'Zoom'], ['Double-click', 'Focus a unit'],
+];
+
+/** Small shortcut reference, styled like the rest of the dialogs. */
+const ShortcutSheet = ({ open, onClose }) => (
+  <Snackbar
+    open={open}
+    onClose={onClose}
+    autoHideDuration={9000}
+    anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+    sx={{ mt: 7 }}
+  >
+    <Box sx={{ ...glass, p: 2, width: 280, bgcolor: '#fff' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>Keyboard shortcuts</Typography>
+        <IconButton size="small" onClick={onClose}><X size={14} /></IconButton>
+      </Box>
+      {KEYS.map(([k, d]) => (
+        <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.4, fontSize: '0.8rem' }}>
+          <span>{d}</span>
+          <Box component="kbd" sx={{ px: 0.75, borderRadius: '5px', border: `1px solid ${colors.borderStrong}`, bgcolor: colors.canvas, fontSize: '0.72rem', fontFamily: 'ui-monospace, Consolas, monospace' }}>{k}</Box>
+        </Box>
+      ))}
+    </Box>
+  </Snackbar>
+);
+
+export default Storage3DPage;
