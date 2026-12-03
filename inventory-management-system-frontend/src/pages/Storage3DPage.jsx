@@ -33,6 +33,20 @@ const MODES = [
   { id: 'fill', label: 'Occupancy', icon: Gauge, hint: 'Used vs empty drawers — find free space' },
 ];
 
+/** Right-hand camera toolbar; null = separator. */
+const CAMERA_TOOLS = [
+  { id: 'iso', label: 'Perspective', icon: Move3d },
+  { id: 'front', label: 'Front', icon: View },
+  { id: 'top', label: 'Top-down', icon: Layers },
+  null,
+  { id: 'zoomIn', label: 'Zoom in (+)', icon: Plus },
+  { id: 'zoomOut', label: 'Zoom out (−)', icon: Minus },
+  null,
+  { id: 'rotate', label: 'Turntable (A)', onLabel: 'Stop turntable (A)', icon: RotateCw },
+  { id: 'snapshot', label: 'Save snapshot', icon: Camera },
+  { id: 'fullscreen', label: 'Full screen (F)', onLabel: 'Exit full screen (F)', icon: Maximize2 },
+];
+
 const glass = {
   bgcolor: 'rgba(255,255,255,0.86)', backdropFilter: 'blur(10px)', border: `1px solid ${colors.border}`,
   borderRadius: '10px', boxShadow: shadows.sm,
@@ -163,6 +177,17 @@ const Storage3DPage = () => {
   const frontRack = racks.find((r) => r.code === (selected?.rackCode || focusedRack)) || null;
 
   // ---- actions ------------------------------------------------------------------------
+  /** Camera toolbar actions — run from click handlers only, never during render. */
+  const runTool = (id) => {
+    const s = sceneRef.current;
+    if (id === 'iso' || id === 'front' || id === 'top') s?.setCamera(id);
+    else if (id === 'zoomIn') s?.zoom(0.75);
+    else if (id === 'zoomOut') s?.zoom(1.33);
+    else if (id === 'rotate') toggleRotate();
+    else if (id === 'snapshot') snapshot();
+    else if (id === 'fullscreen') toggleFullscreen();
+  };
+
   const changeMode = (m) => {
     if (!m) return;
     setMode(m);
@@ -390,31 +415,26 @@ const Storage3DPage = () => {
 
           {/* Camera tools */}
           <Box sx={{ position: 'absolute', right: 12, top: 12, ...glass, p: 0.5, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-            {[
-              { t: 'Perspective', i: Move3d, f: () => sceneRef.current?.setCamera('iso') },
-              { t: 'Front', i: View, f: () => sceneRef.current?.setCamera('front') },
-              { t: 'Top-down', i: Layers, f: () => sceneRef.current?.setCamera('top') },
-              null,
-              { t: 'Zoom in (+)', i: Plus, f: () => sceneRef.current?.zoom(0.75) },
-              { t: 'Zoom out (−)', i: Minus, f: () => sceneRef.current?.zoom(1.33) },
-              null,
-              { t: autoRotate ? 'Stop turntable (A)' : 'Turntable (A)', i: RotateCw, f: toggleRotate, on: autoRotate },
-              { t: 'Save snapshot', i: Camera, f: snapshot },
-              { t: fullscreen ? 'Exit full screen (F)' : 'Full screen (F)', i: fullscreen ? Minimize2 : Maximize2, f: toggleFullscreen },
-            ].map((b, i) => (b ? (
-              <Tooltip key={b.t} title={b.t} placement="left">
-                <IconButton size="small" onClick={b.f} aria-label={b.t}
-                  sx={{ borderRadius: '7px', color: b.on ? colors.primary : colors.textSecondary, bgcolor: b.on ? colors.primarySoft : 'transparent' }}>
-                  <b.i size={16} />
-                </IconButton>
-              </Tooltip>
-            ) : <Box key={`sep${i}`} sx={{ height: '1px', bgcolor: colors.border, mx: 0.5 }} />))}
+            {CAMERA_TOOLS.map((b, i) => {
+              if (!b) return <Box key={`sep${i}`} sx={{ height: '1px', bgcolor: colors.border, mx: 0.5 }} />;
+              const on = (b.id === 'rotate' && autoRotate) || (b.id === 'fullscreen' && fullscreen);
+              const title = on && b.onLabel ? b.onLabel : b.label;
+              const Icon = b.id === 'fullscreen' && fullscreen ? Minimize2 : b.icon;
+              return (
+                <Tooltip key={b.id} title={title} placement="left">
+                  <IconButton size="small" onClick={() => runTool(b.id)} aria-label={title}
+                    sx={{ borderRadius: '7px', color: on && b.id === 'rotate' ? colors.primary : colors.textSecondary, bgcolor: on && b.id === 'rotate' ? colors.primarySoft : 'transparent' }}>
+                    <Icon size={16} />
+                  </IconButton>
+                </Tooltip>
+              );
+            })}
           </Box>
 
           {/* Hover tooltip that follows the pointer */}
           {hover && (
             <Box sx={{
-              position: 'absolute', left: Math.min(hover.x + 16, (mountRef.current?.clientWidth || 600) - 260), top: Math.max(hover.y - 12, 8),
+              position: 'absolute', left: Math.min(hover.x + 16, (hover.w || 600) - 260), top: Math.max(hover.y - 12, 8),
               ...glass, px: 1.5, py: 1, fontSize: '0.78rem', pointerEvents: 'none', width: 240, zIndex: 2,
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 700 }}>
