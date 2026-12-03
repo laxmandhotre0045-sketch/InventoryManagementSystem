@@ -855,7 +855,7 @@ export function createWarehouse(container, {
     const b = pick(ev);
     if (b !== hovered) { hovered = b; renderer.domElement.style.cursor = b ? 'pointer' : ''; }
     const r = renderer.domElement.getBoundingClientRect();
-    onHover?.(hovered ? { ...describe(hovered), x: ev.clientX - r.left, y: ev.clientY - r.top } : null);
+    onHover?.(hovered ? { ...describe(hovered), x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width } : null);
   };
   const onLeave = () => { hovered = null; renderer.domElement.style.cursor = ''; onHover?.(null); };
   const skipIntro = () => {

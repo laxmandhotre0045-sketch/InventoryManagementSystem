@@ -23,7 +23,6 @@ export async function printRackLabels(rack, { onlyFilled = true } = {}) {
       const comps = slots.get(`${r.shelf}-${b}`)?.components || [];
       if (onlyFilled && !comps.length) continue;
       const url = `${base}?rack=${encodeURIComponent(rack.code)}&shelf=${r.shelf}&bin=${b}`;
-      // eslint-disable-next-line no-await-in-loop
       const qr = await QRCode.toDataURL(url, { margin: 0, width: 120, errorCorrectionLevel: 'M' });
       const c = comps[0];
       cells.push(`
