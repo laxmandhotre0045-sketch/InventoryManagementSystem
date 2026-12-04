@@ -17,7 +17,10 @@ import {
   getTeamMembers, createTeamMember, updateTeamMember, deleteTeamMember,
 } from '../api/teamMemberApi';
 import { useAuth } from '../auth/AuthContext';
-import { canManageUsers, roleLabel } from '../utils/roleUtils';
+import { roleLabel } from '../utils/roleUtils';
+import { getRoles } from '../api/roleApi';
+import { P } from '../auth/permissions';
+import RolesManager from '../components/settings/RolesManager';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { PageHeader, StatusBadge } from '../components/ui';
@@ -31,7 +34,7 @@ const CATEGORY_META = {
   BACKUP: { label: 'Backup', icon: DatabaseBackup, desc: 'Data backup configuration.' },
 };
 // Tab order; "USERS" and "TEAM" are synthetic tabs handled separately.
-const TAB_ORDER = ['COMPANY', 'USERS', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
+const TAB_ORDER = ['COMPANY', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
@@ -46,7 +49,7 @@ const NOT_APPLIED_NOTE = {
 };
 
 // ---- Users & Roles manager (master admin only) -----------------------------
-const emptyUserForm = { username: '', email: '', password: '', role: 'USER' };
+const emptyUserForm = { username: '', email: '', password: '', accessRoleId: '' };
 
 const UsersManager = ({ notify }) => {
   const { email: myEmail } = useAuth();
@@ -59,22 +62,28 @@ const UsersManager = ({ notify }) => {
   const [deleteRow, setDeleteRow] = useState(null);
   const [pwdRow, setPwdRow] = useState(null);
   const [newPassword, setNewPassword] = useState('');
+  const [roles, setRoles] = useState([]);
 
   const isSelf = (r) => r.email?.toLowerCase() === myEmail?.toLowerCase();
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { const res = await getUsers(); setUsers(res.data || []); }
+    try {
+      const [res, roleList] = await Promise.all([getUsers(), getRoles()]);
+      setUsers(res.data || []);
+      setRoles(roleList);
+    }
     catch (err) { notify(err.response?.data?.message || 'Failed to load users', 'error'); }
     finally { setLoading(false); }
   }, [notify]);
 
   useEffect(() => { load(); }, [load]);
 
-  const openCreate = () => { setEditRow(null); setForm(emptyUserForm); setDialogOpen(true); };
+  const defaultRoleId = roles.find((r) => r.systemKey === 'VIEWER')?.id ?? roles[0]?.id ?? '';
+  const openCreate = () => { setEditRow(null); setForm({ ...emptyUserForm, accessRoleId: defaultRoleId }); setDialogOpen(true); };
   const openEdit = (r) => {
     setEditRow(r);
-    setForm({ username: r.username || '', email: r.email || '', password: '', role: r.role });
+    setForm({ username: r.username || '', email: r.email || '', password: '', accessRoleId: r.accessRoleId ?? defaultRoleId });
     setDialogOpen(true);
   };
 
@@ -86,10 +95,12 @@ const UsersManager = ({ notify }) => {
     setSaving(true);
     try {
       if (editRow) {
-        await updateUser(editRow.id, { username: form.username, email: form.email, role: form.role });
+        await updateUser(editRow.id, editRow.masterAdmin
+          ? { username: form.username, email: form.email, role: 'MASTER_ADMIN' }
+          : { username: form.username, email: form.email, accessRoleId: form.accessRoleId });
         notify('Account updated', 'success');
       } else {
-        await createUser(form);
+        await createUser({ username: form.username, email: form.email, password: form.password, accessRoleId: form.accessRoleId });
         notify('Account created', 'success');
       }
       setDialogOpen(false);
@@ -143,7 +154,7 @@ const UsersManager = ({ notify }) => {
         <Chip
           size="small"
           icon={r.masterAdmin ? <Crown size={12} /> : undefined}
-          label={roleLabel(r.role)}
+          label={r.roleName || roleLabel(r.role)}
           sx={{
             fontWeight: 600,
             bgcolor: r.masterAdmin ? colors.warningSoft : r.role === 'ADMIN' ? colors.primarySoft : '#F2F1EE',
@@ -165,7 +176,7 @@ const UsersManager = ({ notify }) => {
         <Box>
           <Typography sx={{ fontSize: '1rem', fontWeight: 650 }}>Users &amp; Roles</Typography>
           <Typography sx={{ color: colors.textMuted, fontSize: '0.8125rem' }}>
-            Create and manage accounts. Only the master admin can see this screen.
+            Create accounts and choose each person&apos;s role. Define what each role may do in the Roles tab.
           </Typography>
         </Box>
         <Button variant="contained" startIcon={<Plus size={16} />} onClick={openCreate}>Add Account</Button>
@@ -238,16 +249,26 @@ const UsersManager = ({ notify }) => {
                 onChange={(e) => setForm({ ...form, username: e.target.value })} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField
-                select label="Role" fullWidth size="small" value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                disabled={editRow?.masterAdmin}
-                helperText={editRow?.masterAdmin ? 'The master admin role is fixed' : 'The master admin role cannot be assigned'}
-              >
-                {editRow?.masterAdmin && <MenuItem value="MASTER_ADMIN">Master Admin</MenuItem>}
-                <MenuItem value="ADMIN">Administrator</MenuItem>
-                <MenuItem value="USER">Member</MenuItem>
-              </TextField>
+              {editRow?.masterAdmin ? (
+                <TextField label="Role" fullWidth size="small" value="Owner — full access" disabled
+                  helperText="The owner's role is fixed" />
+              ) : (
+                <TextField
+                  select label="Role" fullWidth size="small" value={form.accessRoleId}
+                  onChange={(e) => setForm({ ...form, accessRoleId: e.target.value })}
+                  helperText={roles.find((x) => x.id === form.accessRoleId)?.description || 'What this person may do'}
+                  SelectProps={{ renderValue: (id) => roles.find((x) => x.id === id)?.name || '' }}
+                >
+                  {roles.map((x) => (
+                    <MenuItem key={x.id} value={x.id} sx={{ display: 'block', py: 1 }}>
+                      <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{x.name}</Typography>
+                      <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted, whiteSpace: 'normal' }}>
+                        {x.description || `${x.permissions.length} permissions`}
+                      </Typography>
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
             </Grid>
             <Grid item xs={12}>
               <TextField label="Email" type="email" fullWidth size="small" value={form.email}
@@ -503,8 +524,9 @@ const TeamMembersManager = ({ notify }) => {
 
 // ---- Settings page ---------------------------------------------------------
 const SettingsPage = () => {
-  const { role } = useAuth();
-  const manageUsers = canManageUsers(role);
+  const { can, setCompanyName } = useAuth();
+  const manageUsers = can(P.USERS_MANAGE);
+  const manageSettings = can(P.SETTINGS_MANAGE);
   const [grouped, setGrouped] = useState({});
   const [values, setValues] = useState({});
   const [loading, setLoading] = useState(true);
@@ -532,19 +554,16 @@ const SettingsPage = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  // Categories present, in TAB_ORDER. The Users tab only exists for the master
-  // admin — every /users endpoint returns 403 for anyone else, so showing the tab
-  // to a plain admin would just be a screen full of errors.
-  // The Team tab is always present for anyone who can reach Settings: the whole page is
-  // already admin-only, and unlike Users it needs no master-admin privilege — the
-  // team-member endpoints follow the ordinary admin write rule.
+  // Tabs follow the user's permissions, matching what the server allows:
+  // Users and Roles need USERS_MANAGE; every settings category and Team need SETTINGS_MANAGE.
   const tabs = useMemo(
     () => TAB_ORDER.filter((c) => {
-      if (c === 'USERS') return manageUsers;
+      if (c === 'USERS' || c === 'ROLES') return manageUsers;
+      if (!manageSettings) return false;
       if (c === 'TEAM') return true;
       return grouped[c] && grouped[c].length;
     }),
-    [grouped, manageUsers]
+    [grouped, manageUsers, manageSettings]
   );
 
   // Guard against the selected index falling outside the list (e.g. tabs load in).
@@ -560,6 +579,8 @@ const SettingsPage = () => {
     try {
       const res = await updateSettings(payload);
       if (res.data) setGrouped(res.data);
+      // The company name also shows in the top bar; the backend renames the company too.
+      if (payload['company.name']?.trim()) setCompanyName(payload['company.name'].trim());
       notify('Settings saved', 'success');
     } catch (err) {
       notify(err.response?.data?.message || 'Failed to save settings', 'error');
@@ -614,7 +635,8 @@ const SettingsPage = () => {
           >
             {tabs.map((c) => {
               let meta;
-              if (c === 'USERS') meta = { label: 'Users & Roles', icon: Users };
+              if (c === 'USERS') meta = { label: 'Users', icon: Users };
+              else if (c === 'ROLES') meta = { label: 'Roles & Permissions', icon: ShieldCheck };
               else if (c === 'TEAM') meta = { label: 'Team Members', icon: UsersRound };
               else meta = CATEGORY_META[c];
               const Icon = meta.icon;
@@ -625,6 +647,8 @@ const SettingsPage = () => {
           <Box sx={{ p: { xs: 2.5, md: 3.5 } }}>
             {activeKey === 'USERS' ? (
               <UsersManager notify={notify} />
+            ) : activeKey === 'ROLES' ? (
+              <RolesManager notify={notify} />
             ) : activeKey === 'TEAM' ? (
               <TeamMembersManager notify={notify} />
             ) : activeKey === 'BACKUP' ? (

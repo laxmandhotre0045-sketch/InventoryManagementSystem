@@ -13,7 +13,7 @@ import { getUsedComponents } from '../api/usedComponentApi';
 import UseComponentDialog from '../components/projects/UseComponentDialog';
 import { getActiveTeamMembers } from '../api/teamMemberApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import ProjectDetailsDrawer from '../components/projects/ProjectDetailsDrawer';
@@ -45,9 +45,9 @@ const projectStatus = (s) => {
 };
 
 const ProjectsPage = () => {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const navigate = useNavigate();
-  const writeAccess = canWrite(role);
+  const writeAccess = can(P.PROJECTS_EDIT);
   const [rows, setRows] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
   const [loading, setLoading] = useState(false);

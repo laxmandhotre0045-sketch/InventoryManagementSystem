@@ -36,6 +36,7 @@ public class MobileCaptureServiceImpl implements MobileCaptureService {
 
     private static final class Session {
         final String username;
+        final long companyId = com.company.inventory.tenant.TenantContext.current();
         final Instant createdAt = Instant.now();
         volatile String status = "WAITING";
         volatile ExtractInvoiceResponse result;
@@ -56,6 +57,12 @@ public class MobileCaptureServiceImpl implements MobileCaptureService {
         String id = UUID.randomUUID().toString().replace("-", "");
         sessions.put(id, new Session(username));
         return id;
+    }
+
+    @Override
+    public Long companyOf(String sessionId) {
+        Session s = sessions.get(sessionId);
+        return s == null || s.isExpired() ? null : s.companyId;
     }
 
     @Override

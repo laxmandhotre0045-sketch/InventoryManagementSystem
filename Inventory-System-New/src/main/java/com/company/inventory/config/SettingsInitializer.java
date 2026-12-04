@@ -1,27 +1,34 @@
 package com.company.inventory.config;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import com.company.inventory.entity.AppSetting;
+import com.company.inventory.entity.Company;
 import com.company.inventory.repository.AppSettingRepository;
+import com.company.inventory.repository.CompanyRepository;
+import com.company.inventory.tenant.TenantContext;
 
 /**
- * Seeds default application settings once, so the Settings module is populated
- * out of the box. Idempotent: only inserts keys that don't already exist, so
- * user edits are never overwritten on restart.
+ * Seeds default settings for every company, so the Settings module is populated out of the
+ * box. Idempotent: only inserts keys a company does not have yet, so edits are never
+ * overwritten on restart. New companies are seeded at sign-up by CompanyProvisioner, which
+ * calls {@link #seed(Map)}; this startup pass also covers keys added in later releases.
  */
 @Component
 @Order(30)
 public class SettingsInitializer implements CommandLineRunner {
 
     private final AppSettingRepository settingRepository;
+    private final CompanyRepository companyRepository;
 
-    public SettingsInitializer(AppSettingRepository settingRepository) {
+    public SettingsInitializer(AppSettingRepository settingRepository, CompanyRepository companyRepository) {
         this.settingRepository = settingRepository;
+        this.companyRepository = companyRepository;
     }
 
     private record Seed(String key, String value, String category, String type, String label) {}
@@ -71,6 +78,16 @@ public class SettingsInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        for (Company company : companyRepository.findAll()) {
+            TenantContext.runAs(company.getId(), () -> seed(Map.of()));
+        }
+    }
+
+    /**
+     * Inserts every missing default for the current company. {@code initialValues} replaces
+     * the default value of a key when it is first created (e.g. the company's own name).
+     */
+    public void seed(Map<String, String> initialValues) {
         REMOVED_KEYS.forEach(key -> settingRepository.findBySettingKey(key)
                 .ifPresent(settingRepository::delete));
 
@@ -78,7 +95,7 @@ public class SettingsInitializer implements CommandLineRunner {
             if (!settingRepository.existsBySettingKey(seed.key())) {
                 settingRepository.save(AppSetting.builder()
                         .settingKey(seed.key())
-                        .settingValue(seed.value())
+                        .settingValue(initialValues.getOrDefault(seed.key(), seed.value()))
                         .category(seed.category())
                         .valueType(seed.type())
                         .label(seed.label())

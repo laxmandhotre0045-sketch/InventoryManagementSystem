@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Snackbar } from '@mui/material';
 import { ArrowLeft, PackageMinus } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import UseComponentDialog from '../components/projects/UseComponentDialog';
 import { PageHeader } from '../components/ui';
@@ -11,8 +11,9 @@ import { PageHeader } from '../components/ui';
 /** Projects → Used components: every part used, broken or taken out for another reason, in any project or none. */
 const UsedComponentsPage = () => {
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  // Recording takes parts out of stock: same right the server asks for.
+  const writeAccess = can(P.PROJECTS_EDIT);
   const [open, setOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });

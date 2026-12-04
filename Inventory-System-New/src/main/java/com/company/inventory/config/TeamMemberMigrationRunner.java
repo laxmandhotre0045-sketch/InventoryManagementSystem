@@ -99,7 +99,7 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
         }
         List<String> names = jdbcTemplate.queryForList(
                 "SELECT DISTINCT TRIM(project_manager) FROM projects "
-                        + "WHERE project_manager IS NOT NULL AND TRIM(project_manager) <> ''",
+                        + "WHERE company_id = 1 AND project_manager IS NOT NULL AND TRIM(project_manager) <> ''",
                 String.class);
 
         int created = 0;
@@ -115,8 +115,8 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
             return 0;
         }
         List<String> rosters = jdbcTemplate.queryForList(
-                "SELECT team_members FROM projects "
-                        + "WHERE team_members IS NOT NULL AND TRIM(team_members) <> ''",
+                "SELECT team_members FROM projects WHERE company_id = 1 "
+                        + "AND team_members IS NOT NULL AND TRIM(team_members) <> ''",
                 String.class);
 
         Set<String> distinct = new LinkedHashSet<>();
@@ -144,7 +144,7 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
         }
         int linked = jdbcTemplate.update(
                 "UPDATE projects p "
-                        + "JOIN team_members tm ON LOWER(TRIM(p.project_manager)) = LOWER(tm.name) "
+                        + "JOIN team_members tm ON LOWER(TRIM(p.project_manager)) = LOWER(tm.name) AND tm.company_id = p.company_id "
                         + "SET p.project_manager_id = tm.id "
                         + "WHERE p.project_manager_id IS NULL "
                         + "  AND p.project_manager IS NOT NULL AND TRIM(p.project_manager) <> ''");
@@ -166,7 +166,7 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT id, team_members FROM projects "
-                        + "WHERE team_members IS NOT NULL AND TRIM(team_members) <> ''");
+                        + "WHERE company_id = 1 AND team_members IS NOT NULL AND TRIM(team_members) <> ''");
 
         int linked = 0;
         for (Map<String, Object> row : rows) {
@@ -175,7 +175,7 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
                 linked += jdbcTemplate.update(
                         "INSERT INTO project_team_members (project_id, team_member_id) "
                                 + "SELECT ?, tm.id FROM team_members tm "
-                                + "WHERE LOWER(tm.name) = LOWER(?) "
+                                + "WHERE tm.company_id = 1 AND LOWER(tm.name) = LOWER(?) "
                                 + "  AND NOT EXISTS (SELECT 1 FROM project_team_members ptm "
                                 + "                  WHERE ptm.project_id = ? AND ptm.team_member_id = tm.id)",
                         projectId, name, projectId);
@@ -200,9 +200,9 @@ public class TeamMemberMigrationRunner implements CommandLineRunner {
         // instances starting together cannot both pass a separate "does it exist?"
         // query and then both insert. The unique index is the final backstop.
         return jdbcTemplate.update(
-                "INSERT INTO team_members (name, active, created_at, updated_at) "
-                        + "SELECT ?, TRUE, NOW(), NOW() FROM DUAL "
-                        + "WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE LOWER(name) = LOWER(?))",
+                "INSERT INTO team_members (company_id, name, active, created_at, updated_at) "
+                        + "SELECT 1, ?, TRUE, NOW(), NOW() FROM DUAL "
+                        + "WHERE NOT EXISTS (SELECT 1 FROM team_members WHERE company_id = 1 AND LOWER(name) = LOWER(?))",
                 cleaned, cleaned);
     }
 

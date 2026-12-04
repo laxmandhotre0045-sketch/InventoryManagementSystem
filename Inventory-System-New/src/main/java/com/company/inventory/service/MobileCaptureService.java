@@ -24,6 +24,9 @@ public interface MobileCaptureService {
     /** Current status: WAITING | PROCESSING | READY | ERROR | EXPIRED | NOT_FOUND. */
     String status(String sessionId);
 
+    /** The company that opened the session, or null when it is unknown or expired. */
+    Long companyOf(String sessionId);
+
     /** Accepts a phone-captured image, runs extraction, stores the result. Returns the new status. */
     String submitImage(String sessionId, MultipartFile file);
 

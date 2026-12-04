@@ -5,14 +5,19 @@ import {
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import {
-  Archive, Box as BoxIcon, Camera, Copy, Crosshair, ExternalLink, Eye, Gauge, IndianRupee, Keyboard,
+  Archive, BellRing, Box as BoxIcon, Camera, Copy, Crosshair, ExternalLink, Eye, Gauge, IndianRupee, Keyboard, ListPlus, Route,
   Layers, Maximize2, Minimize2, Minus, Move3d, PackageOpen, Pencil, Plus, Printer, RotateCcw, RotateCw,
   Search, Trash2, TriangleAlert, View, Warehouse, X,
 } from 'lucide-react';
 import { MetricCard, PageHeader } from '../components/ui';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { createWarehouse } from '../components/storage3d/warehouseScene';
+import { createWarehouse, QUALITY } from '../components/storage3d/warehouseScene';
 import CabinetFrontView from '../components/storage3d/CabinetFrontView';
+import PickListPanel from '../components/storage3d/PickListPanel';
+import ConfirmPickDialog from '../components/storage3d/ConfirmPickDialog';
+import PickHistoryDialog from '../components/storage3d/PickHistoryDialog';
+import StorageMinimap from '../components/storage3d/StorageMinimap';
+import useScanner, { parseScan } from '../components/storage3d/useScanner';
 import RackFormDialog, { emptyRackForm, rackToForm } from '../components/storage3d/RackFormDialog';
 import { printRackLabels } from '../components/storage3d/printLabels';
 import {
@@ -22,7 +27,7 @@ import {
   createStorageRack, deleteStorageRack, getRackLayout, updateStorageRack,
 } from '../api/storageRackApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import { formatCurrency } from '../utils/currency';
 import { colors, shadows } from '../theme/tokens';
 
@@ -31,6 +36,21 @@ const MODES = [
   { id: 'stock', label: 'Stock health', icon: TriangleAlert, hint: 'Colour each drawer by its worst stock level' },
   { id: 'value', label: 'Value heatmap', icon: IndianRupee, hint: 'Where the money sits — quantity × unit price' },
   { id: 'fill', label: 'Occupancy', icon: Gauge, hint: 'Used vs empty drawers — find free space' },
+];
+
+/** Right-hand camera toolbar; null = separator. */
+const CAMERA_TOOLS = [
+  { id: 'iso', label: 'Perspective', icon: Move3d },
+  { id: 'front', label: 'Front', icon: View },
+  { id: 'top', label: 'Top-down', icon: Layers },
+  null,
+  { id: 'zoomIn', label: 'Zoom in (+)', icon: Plus },
+  { id: 'zoomOut', label: 'Zoom out (−)', icon: Minus },
+  null,
+  { id: 'rotate', label: 'Turntable (A)', onLabel: 'Stop turntable (A)', icon: RotateCw },
+  { id: 'snapshot', label: 'Save snapshot', icon: Camera },
+  { id: 'quality', label: 'Render quality', icon: Gauge },
+  { id: 'fullscreen', label: 'Full screen (F)', onLabel: 'Exit full screen (F)', icon: Maximize2 },
 ];
 
 const glass = {
@@ -50,10 +70,16 @@ const isTyping = (e) => {
  * Deep links:
  *   ?component=<id>                 fly to that component's drawer (from Components / Ctrl+K)
  *   ?rack=<code>[&shelf=&bin=]      fly to a unit, or straight into one drawer (QR labels)
+ *
+ * Also: a pick list with a walking route (from search, an open drawer or a BOM Excel),
+ * stock alerts on unit tags, a clickable floor plan, and USB barcode/QR/RFID scanners —
+ * a scan of a drawer label, drawer code or item code flies straight to that drawer.
  */
+const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const Storage3DPage = () => {
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.STORAGE_EDIT);
+  const canPick = can(P.STOCK_ADJUST); // confirming a pick takes parts out of stock
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const stageRef = useRef(null);
@@ -71,19 +97,45 @@ const Storage3DPage = () => {
   const [focusedRack, setFocusedRack] = useState(null);
   const [mode, setMode] = useState(() => localStorage.getItem('storage3d.mode') || 'real');
   const [autoRotate, setAutoRotate] = useState(false);
+  // Render quality: 'auto' picks high → medium → low by frame rate; the tier is what runs now.
+  const [quality, setQuality] = useState(() => {
+    const q = localStorage.getItem('storage3d.quality');
+    return QUALITY.includes(q) ? q : 'auto';
+  });
+  const [tier, setTier] = useState('high');
   const [fullscreen, setFullscreen] = useState(false);
   const [tab, setTab] = useState(0);
   const [rackForm, setRackForm] = useState(null); // null = closed
   const [toDelete, setToDelete] = useState(null);
   const [showKeys, setShowKeys] = useState(false);
   const [toast, setToast] = useState('');
+  // Pick list → walking route through the drawers.
+  const [pickList, setPickList] = useState(() => readJson('storage3d.picklist', []));
+  const [routeInfo, setRouteInfo] = useState(null);
+  const [routeIndex, setRouteIndex] = useState(-1);
+  // Stock alerts on unit tags (and ghost every healthy drawer).
+  const [alerts, setAlerts] = useState(() => localStorage.getItem('storage3d.alerts') === '1');
+  // Floor plan: camera position from the scene, unit footprints after each layout.
+  const [view, setView] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [showMap, setShowMap] = useState(() => localStorage.getItem('storage3d.map') !== '0');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const shortcutTimer = useRef(null);
+  const lastKeyAt = useRef(0);
+  const pickingRef = useRef(false);
 
   // ---- scene lifecycle: create once, dispose on leave --------------------------------
   useEffect(() => {
     const wh = createWarehouse(mountRef.current, {
-      onSelect: (s) => { setSelected(s); if (s) { setFocusedRack(s.rackCode); setTab(0); } },
+      // Opening a drawer shows its details on the Find tab — except while walking the
+      // pick route, where the pick list should stay in view.
+      onSelect: (s) => { setSelected(s); if (s) { setFocusedRack(s.rackCode); if (!pickingRef.current) setTab(0); } },
       onHover: setHover,
       onRackFocus: setFocusedRack,
+      onQualityChange: ({ tier: t }) => setTier(t),
+      onView: setView,
+      quality: localStorage.getItem('storage3d.quality') || 'auto',
     });
     sceneRef.current = wh;
     wh.setViewMode(localStorage.getItem('storage3d.mode') || 'real');
@@ -155,14 +207,154 @@ const Storage3DPage = () => {
     return out;
   }, [racks]);
 
+  const byId = useMemo(() => new Map(allItems.map((c) => [String(c.id), c])), [allItems]);
+
   const q = query.trim().toLowerCase();
-  const filterFn = useMemo(() => (q ? (c) => matchesQuery(c, q) : null), [q]);
+  // Search and "alerts only" combine: with both on, only low/out parts that match are lit.
+  const filterFn = useMemo(() => {
+    const m = q ? (c) => matchesQuery(c, q) : null;
+    const a = alerts ? (c) => itemStock(c) !== 'ok' : null;
+    if (m && a) return (c) => m(c) && a(c);
+    return m || a;
+  }, [q, alerts]);
   const hits = useMemo(() => (q ? allItems.filter(filterFn).slice(0, 60) : []), [allItems, filterFn, q]);
   useEffect(() => { sceneRef.current?.setFilter(filterFn); }, [filterFn, layout]);
+
+  // ---- floor plan, alerts, pick route: re-applied after every layout load ------------
+  useEffect(() => { if (layout) setPlan(sceneRef.current?.getFloorPlan() || null); }, [layout]);
+  useEffect(() => {
+    sceneRef.current?.setAlerts(alerts);
+    localStorage.setItem('storage3d.alerts', alerts ? '1' : '0');
+  }, [alerts, layout]);
+
+  useEffect(() => { localStorage.setItem('storage3d.picklist', JSON.stringify(pickList)); }, [pickList]);
+  // Rebuild the route only when WHICH parts are on the list changes (not when one is ticked).
+  const pickKey = pickList.map((i) => i.componentId).join(',');
+  useEffect(() => {
+    const s = sceneRef.current;
+    if (!s || !layout) return;
+    if (!pickList.length) { s.clearRoute(); setRouteInfo(null); setRouteIndex(-1); return; }
+    setRouteInfo(s.setRoute(pickList));
+    setRouteIndex(-1);
+  }, [pickKey, layout]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const routeCodes = useMemo(() => new Set((routeInfo?.stops || []).map((st) => st.rackCode)), [routeInfo]);
+
+  const changePickList = (next) => {
+    // Push ticks to the 3D badges straight away (the route itself is not rebuilt).
+    for (const it of next) {
+      const before = pickList.find((x) => String(x.componentId) === String(it.componentId));
+      if (before && !!before.picked !== !!it.picked) sceneRef.current?.setRoutePicked(it.componentId, it.picked);
+    }
+    setPickList(next);
+  };
+
+  const addToPick = (c, qty = 1) => {
+    if (pickList.some((i) => String(i.componentId) === String(c.id))) { setToast(`${c.componentName} is already on the pick list`); return; }
+    setPickList([...pickList, { componentId: c.id, qty, name: c.componentName, picked: false }]);
+    setToast(`Added ${c.componentName} to the pick list`);
+  };
+
+  const goStop = (i) => {
+    if (!routeInfo?.stops[i]) return;
+    setRouteIndex(i);
+    setTab(2);
+    pickingRef.current = true;
+    sceneRef.current?.routeGo(i);
+    pickingRef.current = false;
+  };
+  /** Mark the current stop picked, then fly to the next one still to pick. */
+  const nextStop = () => {
+    const stops = routeInfo?.stops || [];
+    if (!stops.length) return;
+    let list = pickList;
+    if (routeIndex >= 0) {
+      const id = String(stops[routeIndex].componentId);
+      list = pickList.map((it) => (String(it.componentId) === id ? { ...it, picked: true } : it));
+      changePickList(list);
+    }
+    const done = new Set(list.filter((it) => it.picked).map((it) => String(it.componentId)));
+    for (let k = 1; k <= stops.length; k += 1) {
+      const i = (Math.max(routeIndex, -1) + k) % stops.length;
+      if (!done.has(String(stops[i].componentId))) { goStop(i); return; }
+    }
+    setToast('Every part on the list is picked');
+    closeDrawer();
+    setRouteIndex(-1);
+  };
+  const prevStop = () => { if (routeIndex > 0) goStop(routeIndex - 1); };
+
+  // ---- confirm pick: take the parts out of stock on the server -----------------------
+  const confirmLines = useMemo(() => (routeInfo?.stops || []).map((st) => {
+    const it = pickList.find((i) => String(i.componentId) === String(st.componentId)) || {};
+    const c = byId.get(String(st.componentId));
+    return {
+      componentId: st.componentId, name: c?.componentName || it.name || `#${st.componentId}`,
+      location: slotCode(st.rackCode, st.shelf, st.bin), qty: it.qty || 1, stock: c?.quantity ?? null, picked: !!it.picked,
+    };
+  }), [routeInfo, pickList, byId]);
+
+  const onPickConfirmed = (pick, ids) => {
+    setConfirmOpen(false);
+    const done = new Set(ids.map(String));
+    setPickList((list) => list.filter((i) => !done.has(String(i.componentId))));
+    closeDrawer();
+    setToast(`${pick.pickNumber} saved · ${pick.totalQuantity} pcs taken out of stock${pick.reference ? ` for ${pick.reference}` : ''}`);
+    load({ keepCamera: true }); // new quantities → drawer contents, colours and alerts update
+  };
+
+  // ---- USB barcode / QR / RFID scanner ----------------------------------------------
+  const onScan = (text) => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const hit = parseScan(text);
+    const rackByCode = (code) => racks.find((r) => r.code.toLowerCase() === String(code).toLowerCase());
+    let comp = null; let ok;
+    if (hit.kind === 'component') { comp = byId.get(String(hit.id)); ok = s.locate(hit.id); }
+    else if (hit.kind === 'slot') {
+      const r = rackByCode(hit.rack);
+      ok = !!r && s.openSlot(r.code, hit.shelf, hit.bin);
+      const slot = r?.slots.find((x) => x.shelf === hit.shelf && x.bin === hit.bin);
+      comp = slot?.components[0] ? byId.get(String(slot.components[0].id)) : null;
+    } else if (hit.kind === 'rack') { ok = s.focusRack(rackByCode(hit.rack)?.code || hit.rack); }
+    else {
+      const t = hit.text.toLowerCase();
+      comp = allItems.find((c) => c.itemCode && c.itemCode.toLowerCase() === t)
+        || allItems.find((c) => c.componentName && c.componentName.toLowerCase() === t);
+      ok = !!comp && s.locate(comp.id);
+    }
+    if (!ok) { setTab(0); setQuery(hit.text || text); setToast(`Scanned “${text}” — nothing in a drawer matches, searching instead`); return; }
+    if (query && text.toLowerCase().includes(query.toLowerCase())) setQuery(''); // scan typed into the search box
+    // Scan-to-confirm: scanning a drawer on the pick list ticks it off.
+    const onList = comp && pickList.find((i) => String(i.componentId) === String(comp.id));
+    if (onList && !onList.picked) {
+      changePickList(pickList.map((i) => (i === onList ? { ...i, picked: true } : i)));
+      setToast(`Picked ${comp.componentName} ✓`);
+    } else setToast(hit.kind === 'slot' ? `Scanned label ${slotCode(hit.rack, hit.shelf, hit.bin)}` : `Scanned ${hit.kind === 'text' ? text : 'label'}`);
+  };
+  useScanner(onScan);
 
   const frontRack = racks.find((r) => r.code === (selected?.rackCode || focusedRack)) || null;
 
   // ---- actions ------------------------------------------------------------------------
+  /** Camera toolbar actions — run from click handlers only, never during render. */
+  const runTool = (id) => {
+    const s = sceneRef.current;
+    if (id === 'iso' || id === 'front' || id === 'top') s?.setCamera(id);
+    else if (id === 'zoomIn') s?.zoom(0.75);
+    else if (id === 'zoomOut') s?.zoom(1.33);
+    else if (id === 'rotate') toggleRotate();
+    else if (id === 'snapshot') snapshot();
+    else if (id === 'quality') {
+      const next = QUALITY[(QUALITY.indexOf(quality) + 1) % QUALITY.length];
+      setQuality(next);
+      localStorage.setItem('storage3d.quality', next);
+      s?.setQuality(next);
+      setToast(next === 'auto' ? 'Quality: Auto (adjusts to this computer)' : `Quality: ${next[0].toUpperCase()}${next.slice(1)}`);
+    }
+    else if (id === 'fullscreen') toggleFullscreen();
+  };
+
   const changeMode = (m) => {
     if (!m) return;
     setMode(m);
@@ -183,6 +375,8 @@ const Storage3DPage = () => {
   };
 
   const closeDrawer = () => { sceneRef.current?.closeAll(); setSelected(null); };
+
+  const toggleMap = () => setShowMap((v) => { localStorage.setItem('storage3d.map', v ? '0' : '1'); return !v; });
 
   const toggleRotate = () => {
     const next = !autoRotate;
@@ -223,16 +417,31 @@ const Storage3DPage = () => {
   useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // A key within 60 ms of the previous one means a scanner is typing a code (e.g.
+      // "A1-S3-B2"), not someone pressing shortcuts: cancel the pending one and skip this.
+      const now = performance.now();
+      const burst = now - lastKeyAt.current < 60;
+      lastKeyAt.current = now;
+      if (burst) { clearTimeout(shortcutTimer.current); shortcutTimer.current = null; return; }
       if (isTyping(e)) { if (e.key === 'Escape') e.target.blur(); return; }
       const k = e.key.toLowerCase();
-      if (k === '/') { e.preventDefault(); setTab(0); searchRef.current?.focus(); }
-      else if (k === 'escape') closeDrawer();
-      else if (k === 'r') resetView();
-      else if (k === 'f') toggleFullscreen();
-      else if (k === 'a') toggleRotate();
-      else if (k === '+' || k === '=') sceneRef.current?.zoom(0.75);
-      else if (k === '-') sceneRef.current?.zoom(1.33);
-      else if (['1', '2', '3', '4'].includes(k)) changeMode(MODES[Number(k) - 1].id);
+      if (k === '/') e.preventDefault();
+      if (k.length !== 1 && k !== 'escape') return;
+      shortcutTimer.current = setTimeout(() => {
+        shortcutTimer.current = null;
+        if (k === '/') { setTab(0); searchRef.current?.focus(); }
+        else if (k === 'escape') closeDrawer();
+        else if (k === 'r') resetView();
+        else if (k === 'f') toggleFullscreen();
+        else if (k === 'a') toggleRotate();
+        else if (k === 'n') nextStop();
+        else if (k === 'p') prevStop();
+        else if (k === 'l') setAlerts((v) => !v);
+        else if (k === 'm') toggleMap();
+        else if (k === '+' || k === '=') sceneRef.current?.zoom(0.75);
+        else if (k === '-') sceneRef.current?.zoom(1.33);
+        else if (['1', '2', '3', '4'].includes(k)) changeMode(MODES[Number(k) - 1].id);
+      }, 60);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -374,7 +583,7 @@ const Storage3DPage = () => {
           )}
 
           {/* View modes */}
-          <Box sx={{ position: 'absolute', left: 12, top: 12, ...glass, p: 0.5 }}>
+          <Box sx={{ position: 'absolute', left: 12, top: 12, ...glass, p: 0.5, display: 'flex', alignItems: 'center' }}>
             <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => changeMode(v)}
               sx={{ '& .MuiToggleButton-root': { border: 0, borderRadius: '7px !important', px: 1.25, py: 0.5, gap: 0.6, fontSize: '0.75rem', textTransform: 'none' } }}>
               {MODES.map((m, i) => (
@@ -386,35 +595,44 @@ const Storage3DPage = () => {
                 </Tooltip>
               ))}
             </ToggleButtonGroup>
+            <Box sx={{ width: '1px', alignSelf: 'stretch', bgcolor: colors.border, mx: 0.5, my: 0.5 }} />
+            <Tooltip title={alerts ? 'Show all drawers (L)' : 'Alerts: counts on every unit, light only low / out drawers (L)'}>
+              <ToggleButton size="small" value="alerts" selected={alerts} onChange={() => setAlerts((v) => !v)} aria-label="Stock alerts"
+                sx={{
+                  border: 0, borderRadius: '7px !important', px: 1.25, py: 0.5, gap: 0.6, fontSize: '0.75rem', textTransform: 'none',
+                  '&.Mui-selected': { bgcolor: '#FBE9E7', color: STOCK.out.color }, '&.Mui-selected:hover': { bgcolor: '#F8DCD8' },
+                }}>
+                <BellRing size={14} />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Alerts{totals.low + totals.out ? ` · ${totals.low + totals.out}` : ''}</Box>
+              </ToggleButton>
+            </Tooltip>
           </Box>
 
           {/* Camera tools */}
           <Box sx={{ position: 'absolute', right: 12, top: 12, ...glass, p: 0.5, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-            {[
-              { t: 'Perspective', i: Move3d, f: () => sceneRef.current?.setCamera('iso') },
-              { t: 'Front', i: View, f: () => sceneRef.current?.setCamera('front') },
-              { t: 'Top-down', i: Layers, f: () => sceneRef.current?.setCamera('top') },
-              null,
-              { t: 'Zoom in (+)', i: Plus, f: () => sceneRef.current?.zoom(0.75) },
-              { t: 'Zoom out (−)', i: Minus, f: () => sceneRef.current?.zoom(1.33) },
-              null,
-              { t: autoRotate ? 'Stop turntable (A)' : 'Turntable (A)', i: RotateCw, f: toggleRotate, on: autoRotate },
-              { t: 'Save snapshot', i: Camera, f: snapshot },
-              { t: fullscreen ? 'Exit full screen (F)' : 'Full screen (F)', i: fullscreen ? Minimize2 : Maximize2, f: toggleFullscreen },
-            ].map((b, i) => (b ? (
-              <Tooltip key={b.t} title={b.t} placement="left">
-                <IconButton size="small" onClick={b.f} aria-label={b.t}
-                  sx={{ borderRadius: '7px', color: b.on ? colors.primary : colors.textSecondary, bgcolor: b.on ? colors.primarySoft : 'transparent' }}>
-                  <b.i size={16} />
-                </IconButton>
-              </Tooltip>
-            ) : <Box key={`sep${i}`} sx={{ height: '1px', bgcolor: colors.border, mx: 0.5 }} />))}
+            {CAMERA_TOOLS.map((b, i) => {
+              if (!b) return <Box key={`sep${i}`} sx={{ height: '1px', bgcolor: colors.border, mx: 0.5 }} />;
+              const on = (b.id === 'rotate' && autoRotate) || (b.id === 'fullscreen' && fullscreen);
+              const cap = (x) => x[0].toUpperCase() + x.slice(1);
+              const title = b.id === 'quality'
+                ? `Render quality: ${cap(quality)}${quality === 'auto' ? ` (now ${cap(tier)})` : ''} — click to change`
+                : (on && b.onLabel ? b.onLabel : b.label);
+              const Icon = b.id === 'fullscreen' && fullscreen ? Minimize2 : b.icon;
+              return (
+                <Tooltip key={b.id} title={title} placement="left">
+                  <IconButton size="small" onClick={() => runTool(b.id)} aria-label={title}
+                    sx={{ borderRadius: '7px', color: on && b.id === 'rotate' ? colors.primary : colors.textSecondary, bgcolor: on && b.id === 'rotate' ? colors.primarySoft : 'transparent' }}>
+                    <Icon size={16} />
+                  </IconButton>
+                </Tooltip>
+              );
+            })}
           </Box>
 
           {/* Hover tooltip that follows the pointer */}
           {hover && (
             <Box sx={{
-              position: 'absolute', left: Math.min(hover.x + 16, (mountRef.current?.clientWidth || 600) - 260), top: Math.max(hover.y - 12, 8),
+              position: 'absolute', left: Math.min(hover.x + 16, (hover.w || 600) - 260), top: Math.max(hover.y - 12, 8),
               ...glass, px: 1.5, py: 1, fontSize: '0.78rem', pointerEvents: 'none', width: 240, zIndex: 2,
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 700 }}>
@@ -438,6 +656,14 @@ const Storage3DPage = () => {
           <Box sx={{ position: 'absolute', right: 12, bottom: 12, ...glass, px: 1.25, py: 0.6, fontSize: '0.7rem', color: colors.textMuted, display: { xs: 'none', md: 'block' } }}>
             Drag to orbit · Right-drag to pan · Scroll to zoom · Double-click a unit
           </Box>
+          {racks.length > 0 && (
+            <Box sx={{ position: 'absolute', right: 12, bottom: { xs: 12, md: 46 }, display: { xs: 'none', sm: 'block' } }}>
+              <StorageMinimap
+                plan={plan} view={view} alerts={alerts} focused={focusedRack} routeCodes={routeCodes}
+                open={showMap} onToggle={toggleMap} onPick={(code) => sceneRef.current?.focusRack(code)}
+              />
+            </Box>
+          )}
         </Box>
 
         {/* ---- side panel ---- */}
@@ -477,11 +703,16 @@ const Storage3DPage = () => {
                         }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'flex-start' }}>
                             <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, minWidth: 0 }}>{c.componentName}</Typography>
+                            <Box sx={{ display: 'flex', mt: -0.5, mr: -0.5 }}>
+                            <Tooltip title="Add to pick list">
+                              <IconButton size="small" onClick={() => addToPick(c)}><ListPlus size={14} /></IconButton>
+                            </Tooltip>
                             <Tooltip title="Open in Components">
-                              <IconButton size="small" sx={{ mt: -0.5, mr: -0.5 }} onClick={() => navigate(`/components?q=${encodeURIComponent(c.componentName)}`)}>
+                              <IconButton size="small" onClick={() => navigate(`/components?q=${encodeURIComponent(c.componentName)}`)}>
                                 <ExternalLink size={14} />
                               </IconButton>
                             </Tooltip>
+                            </Box>
                           </Box>
                           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}>
                             <Chip size="small" label={`${c.quantity ?? 0} ${c.unit || 'pcs'}`}
@@ -513,6 +744,7 @@ const Storage3DPage = () => {
               sx={{ minHeight: 42, borderBottom: `1px solid ${colors.border}`, '& .MuiTab-root': { minHeight: 42, textTransform: 'none', fontSize: '0.8125rem' } }}>
               <Tab icon={<Search size={14} />} iconPosition="start" label="Find a part" />
               <Tab icon={<Archive size={14} />} iconPosition="start" label={`Units (${racks.length})`} />
+              <Tab icon={<Route size={14} />} iconPosition="start" label={`Picks${pickList.length ? ` (${pickList.length})` : ''}`} />
             </Tabs>
 
             {tab === 0 && (
@@ -539,10 +771,10 @@ const Storage3DPage = () => {
                     </Typography>
                     {hits.length === 0 && <Typography sx={{ fontSize: '0.8rem', color: colors.textMuted }}>No part matches “{query}”.</Typography>}
                     {hits.map((c) => (
-                      <Box key={`${c.id}-${c.rackCode}`} component="button" type="button" onClick={() => locate(c)}
+                      <Box key={`${c.id}-${c.rackCode}`} sx={{ display: 'flex', alignItems: 'center', borderRadius: 1.5, '&:hover': { bgcolor: colors.hover }, '&:hover .go': { opacity: 1, transform: 'none' } }}>
+                      <Box component="button" type="button" onClick={() => locate(c)}
                         sx={{
-                          display: 'flex', gap: 1, alignItems: 'center', textAlign: 'left', border: 0, bgcolor: 'transparent', p: 1, borderRadius: 1.5, cursor: 'pointer',
-                          transition: 'background-color .15s ease', '&:hover': { bgcolor: colors.hover }, '&:hover .go': { opacity: 1, transform: 'none' },
+                          flex: 1, minWidth: 0, display: 'flex', gap: 1, alignItems: 'center', textAlign: 'left', border: 0, bgcolor: 'transparent', p: 1, borderRadius: 1.5, cursor: 'pointer',
                         }}>
                         <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: STOCK[itemStock(c)].color, flex: 'none' }} />
                         <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -552,6 +784,12 @@ const Storage3DPage = () => {
                           </Typography>
                         </Box>
                         <Crosshair className="go" size={15} color={colors.primary} style={{ opacity: 0, transform: 'translateX(-4px)', transition: 'all .15s ease' }} />
+                      </Box>
+                      <Tooltip title="Add to pick list">
+                        <IconButton size="small" onClick={() => addToPick(c)} aria-label={`Add ${c.componentName} to pick list`} sx={{ mr: 0.5 }}>
+                          <ListPlus size={15} />
+                        </IconButton>
+                      </Tooltip>
                       </Box>
                     ))}
                   </Box>
@@ -620,6 +858,14 @@ const Storage3DPage = () => {
                 )}
               </Box>
             )}
+
+            {tab === 2 && (
+              <PickListPanel
+                items={pickList} route={routeInfo} current={routeIndex} byId={byId}
+                onChange={changePickList} onGo={goStop} onNext={nextStop} onPrev={prevStop} onToast={setToast}
+                canConfirm={canPick} onConfirm={() => setConfirmOpen(true)} onHistory={() => setHistoryOpen(true)}
+              />
+            )}
           </Box>
         </Box>
       </Box>
@@ -670,6 +916,9 @@ const Storage3DPage = () => {
         onCancel={() => setToDelete(null)}
       />
 
+      <ConfirmPickDialog open={confirmOpen} lines={confirmLines} onClose={() => setConfirmOpen(false)} onConfirmed={onPickConfirmed} />
+      <PickHistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} />
+
       {/* Shortcut sheet */}
       <ShortcutSheet open={showKeys} onClose={() => setShowKeys(false)} />
 
@@ -681,7 +930,8 @@ const Storage3DPage = () => {
 
 const KEYS = [
   ['/', 'Search parts'], ['Esc', 'Close drawer'], ['R', 'Reset view'], ['F', 'Full screen'],
-  ['A', 'Turntable'], ['1 – 4', 'View modes'], ['+ / −', 'Zoom'], ['Double-click', 'Focus a unit'],
+  ['A', 'Turntable'], ['1 – 4', 'View modes'], ['L', 'Stock alerts'], ['M', 'Floor plan'],
+  ['N / P', 'Next / previous pick'], ['+ / −', 'Zoom'], ['Double-click', 'Focus a unit'], ['Scanner', 'Scan a label to jump'],
 ];
 
 /** Small shortcut reference, styled like the rest of the dialogs. */

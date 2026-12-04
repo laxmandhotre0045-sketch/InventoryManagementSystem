@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
-  Box, Button, Card, TextField, Typography, Alert, CircularProgress, InputAdornment, IconButton,
+  Box, Button, Card, TextField, Typography, Alert, CircularProgress, InputAdornment, IconButton, Link,
 } from '@mui/material';
 import {
   Mail, Lock, Eye, EyeOff, ShieldCheck, KeyRound, UserCheck,
@@ -316,7 +316,7 @@ const LoginPage = () => {
               Sign in
             </Typography>
             <Typography sx={{ fontSize: '0.9em', color: colors.textSecondary, mb: '1.2em', lineHeight: 1.5 }}>
-              Use your SensoVibe account to continue.
+              Use your company account to continue.
             </Typography>
 
             {error && <Alert severity="error" sx={{ mb: '1em', fontSize: '0.82em' }}>{error}</Alert>}
@@ -376,6 +376,11 @@ const LoginPage = () => {
                 ))}
               </Box>
             </Box>
+
+            <Typography sx={{ mt: '1.1em', pt: '1em', borderTop: `1px solid ${colors.border}`, textAlign: 'center', fontSize: '0.85em', color: colors.textSecondary }}>
+              New company?{' '}
+              <Link component={RouterLink} to="/signup" sx={{ fontWeight: 600 }}>Create your company account</Link>
+            </Typography>
           </Card>
 
           {/* Single-line internal-use footer */}

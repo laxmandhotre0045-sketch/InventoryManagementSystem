@@ -1,5 +1,7 @@
 package com.company.inventory.library.entity;
 
+import com.company.inventory.entity.TenantScoped;
+
 import java.time.LocalDateTime;
 
 import org.hibernate.annotations.CreationTimestamp;
@@ -30,7 +32,7 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "books", indexes = {
-        @Index(name = "idx_books_book_code", columnList = "book_code", unique = true),
+        @Index(name = "idx_books_book_code", columnList = "book_code"),
         @Index(name = "idx_books_title", columnList = "title"),
         @Index(name = "idx_books_category", columnList = "category")
 })
@@ -39,13 +41,13 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Book {
+public class Book extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "book_code", nullable = false, unique = true, length = 20)
+    @Column(name = "book_code", nullable = false, length = 20)
     private String bookCode;
 
     @Column(nullable = false, length = 255)

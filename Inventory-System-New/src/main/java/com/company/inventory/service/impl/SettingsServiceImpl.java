@@ -21,9 +21,12 @@ public class SettingsServiceImpl implements SettingsService {
             "COMPANY", "PREFERENCES", "INVENTORY", "NOTIFICATIONS", "APPEARANCE", "BACKUP");
 
     private final AppSettingRepository settingRepository;
+    private final com.company.inventory.service.CompanyService companyService;
 
-    public SettingsServiceImpl(AppSettingRepository settingRepository) {
+    public SettingsServiceImpl(AppSettingRepository settingRepository,
+                               com.company.inventory.service.CompanyService companyService) {
         this.settingRepository = settingRepository;
+        this.companyService = companyService;
     }
 
     @Override
@@ -55,6 +58,9 @@ public class SettingsServiceImpl implements SettingsService {
                         setting.setSettingValue(value);
                         setting.setUpdatedBy(username);
                         settingRepository.save(setting);
+                        if (com.company.inventory.service.CompanyService.NAME_SETTING.equals(key)) {
+                            companyService.syncName(value);
+                        }
                     }));
         }
         return getGrouped();

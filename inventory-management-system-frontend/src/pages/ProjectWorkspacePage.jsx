@@ -17,7 +17,7 @@ import { getComponents } from '../api/componentApi';
 import { getComponentCategories } from '../api/componentCategoryApi';
 import { downloadInvoice } from '../api/purchaseApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import ComponentFormDialog from '../components/components/ComponentFormDialog';
@@ -314,8 +314,8 @@ const TransferDialog = ({ open, onClose, project, row, onDone }) => {
 const ProjectWorkspacePage = () => {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.PROJECTS_EDIT);
 
   const [project, setProject] = useState(null);
   const [folder, setFolder] = useState(null);

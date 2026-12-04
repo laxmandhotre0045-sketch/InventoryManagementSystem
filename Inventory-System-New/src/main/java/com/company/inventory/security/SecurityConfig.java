@@ -1,6 +1,7 @@
 package com.company.inventory.security;
 
 
+import com.company.inventory.entity.Permission;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -54,6 +55,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 api + "/auth/login",
+                                api + "/auth/signup",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
@@ -63,47 +65,88 @@ public class SecurityConfig {
                         // Phone-capture handoff: the phone that scans the QR is not
                         // logged in, so these two are public. The unguessable, 15-min
                         // session id (created by an authenticated desktop) is the
-                        // capability; creating a session and reading the result still
-                        // require ADMIN via the catch-all rule below.
+                        // capability; creating a session and reading the result need
+                        // PURCHASES_EDIT below.
                         .requestMatchers(HttpMethod.POST, api + "/mobile-capture/*/upload").permitAll()
                         .requestMatchers(HttpMethod.GET, api + "/mobile-capture/*/status").permitAll()
-                        .requestMatchers(HttpMethod.GET, api + "/projects/*/purchases").hasRole("ADMIN")
+
+                        // ---- Everyone signed in -------------------------------------------
                         .requestMatchers(HttpMethod.GET,
-                                api + "/equipment/**",
-                                api + "/components/**",
-                                // Read-only: the components screen needs the category list
-                                // to render its filter and form for every signed-in user.
-                                // Creating and editing categories is not listed here, so it
-                                // falls to the admin-only rule below.
-                                api + "/component-categories/**",
-                                // 3D storage view: racks + layout are read-only here;
-                                // registering or editing racks stays admin-only below.
-                                api + "/storage-racks/**",
-                                api + "/projects/**",
-                                api + "/dashboard/**",
-                                api + "/notifications/**",
-                                api + "/settings/**",
-                                // Seeing what was used is read-only; recording it (POST)
-                                // stays admin-only through the catch-all rule below.
-                                api + "/used-components"
-                        ).hasAnyRole("ADMIN", "USER")
-                        // Any authenticated user can mark their notifications read.
-                        .requestMatchers(HttpMethod.PUT, api + "/notifications/**").hasAnyRole("ADMIN", "USER")
-                        // BOM stock check only reads the catalogue (nothing is written),
-                        // so anyone who can view components may run it.
-                        .requestMatchers(HttpMethod.POST, api + "/bom/check").hasAnyRole("ADMIN", "USER")
-                        // Account & role management belongs to the single system owner.
-                        // Plain admins get 403 here, so they cannot create, edit, suspend
-                        // or delete other admins, nor promote themselves.
-                        .requestMatchers(api + "/users/**").hasRole("MASTER_ADMIN")
-                        // Renewing your own session: anyone signed in, whatever their role.
+                                api + "/auth/me", api + "/dashboard/**", api + "/company",
+                                api + "/notifications/**", api + "/settings/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT, api + "/notifications/**").authenticated()
+                        // Renewing your own session: anyone signed in.
                         .requestMatchers(HttpMethod.POST, api + "/auth/refresh").authenticated()
-                        .requestMatchers(api + "/**").hasRole("ADMIN")
+
+                        // ---- Users & roles (owner, or a role with USERS_MANAGE) -----------
+                        .requestMatchers(api + "/users/**", api + "/roles/**", api + "/auth/register")
+                                .hasAuthority(perm(Permission.USERS_MANAGE))
+
+                        // ---- Settings -----------------------------------------------------
+                        .requestMatchers(api + "/settings/**", api + "/company").hasAuthority(perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(HttpMethod.GET, api + "/team-members/**")
+                                .hasAnyAuthority(perm(Permission.PROJECTS_VIEW), perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(api + "/team-members/**")
+                                .hasAnyAuthority(perm(Permission.PROJECTS_EDIT), perm(Permission.SETTINGS_MANAGE))
+
+                        // ---- Stock movements (before /components so it wins) --------------
+                        .requestMatchers(api + "/inventory/**", api + "/voice/**").hasAuthority(perm(Permission.STOCK_ADJUST))
+
+                        // ---- Components & categories --------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/components/**", api + "/component-categories/**")
+                                .hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/bom/check").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/components/**", api + "/component-categories/**")
+                                .hasAuthority(perm(Permission.COMPONENTS_EDIT))
+
+                        // ---- Equipment ----------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/equipment/**").hasAuthority(perm(Permission.EQUIPMENT_VIEW))
+                        .requestMatchers(api + "/equipment/**").hasAuthority(perm(Permission.EQUIPMENT_EDIT))
+
+                        // ---- Storage 3D ---------------------------------------------------
+                        // Confirming a pick takes parts out of stock: same right as stock-out.
+                        .requestMatchers(HttpMethod.POST, api + "/storage-picks").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/storage-picks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
+                        .requestMatchers(api + "/storage-picks/**").denyAll()
+                        .requestMatchers(HttpMethod.GET, api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
+                        .requestMatchers(api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_EDIT))
+
+                        // ---- Projects (a project's purchases need purchase rights) --------
+                        .requestMatchers(HttpMethod.GET, api + "/projects/*/purchases").hasAuthority(perm(Permission.PURCHASES_VIEW))
+                        .requestMatchers(HttpMethod.GET, api + "/projects/**", api + "/project-usage/**")
+                                .hasAuthority(perm(Permission.PROJECTS_VIEW))
+                        .requestMatchers(api + "/projects/**", api + "/project-usage/**")
+                                .hasAuthority(perm(Permission.PROJECTS_EDIT))
+
+                        // ---- Used components (recording takes parts out of stock) ---------
+                        .requestMatchers(HttpMethod.GET, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_EDIT))
+
+                        // ---- Reports ------------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/reports/**").hasAuthority(perm(Permission.REPORTS_VIEW))
+
+                        // ---- Purchases & suppliers ----------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/purchases/**").hasAuthority(perm(Permission.PURCHASES_VIEW))
+                        .requestMatchers(api + "/purchases/**", api + "/mobile-capture/**")
+                                .hasAuthority(perm(Permission.PURCHASES_EDIT))
+                        .requestMatchers(HttpMethod.GET, api + "/suppliers/**").hasAuthority(perm(Permission.SUPPLIERS_VIEW))
+                        .requestMatchers(api + "/suppliers/**").hasAuthority(perm(Permission.SUPPLIERS_EDIT))
+
+                        // ---- Book library -------------------------------------------------
+                        .requestMatchers(api + "/library/**").hasAuthority(perm(Permission.LIBRARY_ACCESS))
+
+                        // Anything not listed above: administrators only (safe default for
+                        // endpoints added later without a rule).
+                        .requestMatchers(api + "/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    private static String perm(Permission p) {
+        return p.authority();
     }
 
     // CORS lives in com.company.inventory.config.CorsConfig, driven by the

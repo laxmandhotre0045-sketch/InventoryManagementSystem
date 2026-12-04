@@ -49,3 +49,49 @@ model of the room or the actual rack (a `.glb` file from Blender, SketchUp, etc.
 `public/models/` and load it into the same scene with `GLTFLoader` from
 `three/examples/jsm/loaders/GLTFLoader.js`. Keep the bins data-driven so they can still
 change colour and slide out.
+
+## Rendering quality and performance
+
+- Lighting comes from an environment map of the lab itself, with Neutral tone mapping so
+  real colours (yellow organiser, green floor, stock colours) stay true.
+- Ambient occlusion, a glowing outline on the located drawer, and multisampled edges.
+- The scene draws only when something changes, so an idle tab uses no GPU. Shadows are
+  drawn once per layout, and each drawer's loose parts are one mesh.
+- **Render quality** button (gauge icon): Auto / High / Medium / Low. Auto steps down by
+  itself on slow machines. The choice is remembered per browser.
+
+## Pick list, alerts, floor plan, scanners
+
+- **Picks tab**: collect parts with **+** (search results, open drawer) or **Add from BOM**.
+  The room shows the shortest walk past every drawer (arrow path on the floor, numbered
+  badges). **N** / **P** step through the stops and open each drawer.
+- **Alerts** (key **L**): out/low counts on every unit tag; only drawers needing attention
+  stay lit.
+- **Floor plan** (key **M**): top-down map with your position; click a unit to fly to it.
+- **USB barcode / QR / RFID readers**: scanning a drawer label, a drawer code
+  (`A1-S3-B2`), an item code or a part name opens that drawer. Scanning a part on the pick
+  list ticks it off.
+
+## Confirmed picks (stock out)
+
+**Confirm & update stock** on the Picks tab takes the parts out of stock on the server.
+
+- **All or nothing.** Every part is row-locked first, then checked. If any part is short,
+  archived or gone, nothing changes and the answer lists every problem line (HTTP 409).
+- **Same records as a normal stock-out.** Each line writes a `STOCK_OUT` row in
+  `inventory_transactions` (remarks name the pick and drawer). The pick is written to
+  `audit_logs` (action `STORAGE_PICK`).
+- **No double deduction.** The browser sends a random `clientRequestId` with each confirm;
+  a repeat of the same id (double click, network retry) returns the first pick unchanged.
+- **History**: who picked what, when, from which drawer and for which work order, with
+  stock before → after. Exports to CSV for Excel or an ERP.
+
+| Endpoint | Permission |
+|---|---|
+| `POST /api/storage-picks` | Stock adjust (`STOCK_ADJUST`) |
+| `GET /api/storage-picks?page=&size=&componentId=` | Storage view (`STORAGE_VIEW`) |
+| `GET /api/storage-picks/{id}` | Storage view (`STORAGE_VIEW`) |
+
+Database: Flyway migration `V4__storage_picks.sql` adds `storage_picks` and
+`storage_pick_lines` (both scoped by `company_id`). It runs by itself on the next start.
+

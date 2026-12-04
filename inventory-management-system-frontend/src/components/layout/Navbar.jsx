@@ -4,11 +4,12 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { roleLabel } from '../../utils/roleUtils';
+import { SETTINGS_ACCESS } from '../../auth/permissions';
 import SearchBar from '../ui/SearchBar';
 import NotificationBell from '../common/NotificationBell';
 import VoiceCommandButton from '../voice/VoiceCommandButton';
@@ -36,7 +37,7 @@ const Navbar = ({
   onMenuClick, onToggleCollapse, collapsed, sidebarWidth,
   paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
 }) => {
-  const { email, role, logout } = useAuth();
+  const { email, role, roleName, logout, companyName, can } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
@@ -121,6 +122,22 @@ const Navbar = ({
           {pageTitle}
         </Typography>
 
+        {/* Company (tenant) badge — every screen shows only this company's data */}
+        {companyName && (
+          <Tooltip title={`You are working in ${companyName}`}>
+            <Box
+              sx={{
+                display: { xs: 'none', sm: 'inline-flex' }, alignItems: 'center', gap: 0.75, ml: 0.5,
+                px: 1.1, py: 0.4, borderRadius: '999px', maxWidth: 260,
+                bgcolor: colors.primarySoft, color: colors.primary, border: '1px solid rgba(34,73,127,0.14)',
+              }}
+            >
+              <Building2 size={14} style={{ flexShrink: 0 }} />
+              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }} noWrap>{companyName}</Typography>
+            </Box>
+          </Tooltip>
+        )}
+
         <Box sx={{ flexGrow: 1 }} />
 
         {/* Current date */}
@@ -185,7 +202,7 @@ const Navbar = ({
               {email?.split('@')[0] || 'User'}
             </Typography>
             <Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted, lineHeight: 1.25 }}>
-              {roleLabel(role)}
+              {roleName || roleLabel(role)}
             </Typography>
           </Box>
         </Box>
@@ -201,7 +218,7 @@ const Navbar = ({
           <Box sx={{ px: 2, py: 1.5 }}>
             <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }} noWrap>{email}</Typography>
             <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted }}>
-              {roleLabel(role)}
+              {roleName || roleLabel(role)}{companyName ? ` · ${companyName}` : ''}
             </Typography>
           </Box>
           <Divider />
@@ -209,7 +226,7 @@ const Navbar = ({
             <ListItemIcon><LayoutGrid size={18} /></ListItemIcon>
             Switch Module
           </MenuItem>
-          {role === 'ADMIN' && (
+          {can(SETTINGS_ACCESS) && (
             <MenuItem onClick={() => { setAnchorEl(null); navigate('/settings'); }}>
               <ListItemIcon><Settings size={18} /></ListItemIcon>
               Settings

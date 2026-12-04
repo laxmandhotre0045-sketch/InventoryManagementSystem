@@ -27,6 +27,6 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long>, Jpa
      * Compared numerically, so numbering continues correctly past E9999.
      */
     @Query(value = "SELECT COALESCE(MAX(CAST(SUBSTRING(item_code, 2) AS UNSIGNED)), 0) "
-            + "FROM equipment WHERE item_code REGEXP '^E[0-9]+$'", nativeQuery = true)
+            + "FROM equipment WHERE company_id = :#{T(com.company.inventory.tenant.TenantContext).current()} AND item_code REGEXP '^E[0-9]+$'", nativeQuery = true)
     long findMaxItemCodeNumber();
 }

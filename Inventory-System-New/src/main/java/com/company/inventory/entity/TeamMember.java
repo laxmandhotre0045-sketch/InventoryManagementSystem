@@ -37,20 +37,20 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "team_members", indexes = {
-        @Index(name = "idx_team_members_name", columnList = "name", unique = true)
+        @Index(name = "idx_team_members_name", columnList = "name")
 })
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TeamMember {
+public class TeamMember extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Column(nullable = false, length = 120)
     private String name;
 
     /** Job title shown beside the name in the assignment dropdowns, e.g. "Design Engineer". */

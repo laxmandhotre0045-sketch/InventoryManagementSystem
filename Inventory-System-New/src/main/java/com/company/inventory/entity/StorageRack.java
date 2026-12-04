@@ -29,21 +29,21 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "storage_racks", indexes = {
-        @Index(name = "idx_storage_racks_code", columnList = "code", unique = true)
+        @Index(name = "idx_storage_racks_code", columnList = "code")
 })
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class StorageRack {
+public class StorageRack extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     /** Same label people type in a component's Rack No, e.g. "A12" or "RACK 22". */
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 50)
     private String code;
 
     /** Optional friendly name shown on the rack sign, e.g. "Passives". */

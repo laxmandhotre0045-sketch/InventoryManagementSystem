@@ -7,7 +7,7 @@ import {
   BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
-import { isAdmin } from '../../utils/roleUtils';
+import { P, SETTINGS_ACCESS } from '../../auth/permissions';
 import { searchComponents } from '../../api/componentApi';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { modKeyLabel } from '../../hooks/useHotkeys';
@@ -26,18 +26,18 @@ import { colors, radii } from '../../theme/tokens';
 // Inventory pages, mirroring the sidebar's menu and its role rules
 // (USER cannot reach inventory, purchases, suppliers, reports or settings).
 const PAGES = [
-  { path: '/dashboard', title: 'Dashboard', icon: LayoutDashboard, keywords: 'home overview kpi', adminOnly: false },
-  { path: '/equipment', title: 'Equipment', icon: Cpu, keywords: 'instruments tools assets', adminOnly: false },
-  { path: '/components', title: 'Components', icon: CircuitBoard, keywords: 'parts catalogue stock', adminOnly: false },
-  { path: '/component-categories', title: 'Categories', icon: LayoutGrid, keywords: 'component categories types values', adminOnly: false },
-  { path: '/storage-3d', title: 'Storage 3D', icon: Warehouse, keywords: 'racks shelves bins drawers storage', adminOnly: false },
-  { path: '/inventory', title: 'Inventory', icon: Boxes, keywords: 'stock movements in out transactions', adminOnly: true },
-  { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', adminOnly: false },
-  { path: '/purchases', title: 'Purchases', icon: ShoppingCart, keywords: 'invoices orders buy', adminOnly: true },
-  { path: '/suppliers', title: 'Suppliers', icon: Store, keywords: 'vendors distributors', adminOnly: true },
-  { path: '/reports', title: 'Reports', icon: BarChart3, keywords: 'analytics charts export', adminOnly: true },
-  { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', adminOnly: false },
-  { path: '/settings', title: 'Settings', icon: Settings, keywords: 'preferences users configuration', adminOnly: true },
+  { path: '/dashboard', title: 'Dashboard', icon: LayoutDashboard, keywords: 'home overview kpi', perm: null },
+  { path: '/equipment', title: 'Equipment', icon: Cpu, keywords: 'instruments tools assets', perm: P.EQUIPMENT_VIEW },
+  { path: '/components', title: 'Components', icon: CircuitBoard, keywords: 'parts catalogue stock', perm: P.COMPONENTS_VIEW },
+  { path: '/component-categories', title: 'Categories', icon: LayoutGrid, keywords: 'component categories types values', perm: P.COMPONENTS_VIEW },
+  { path: '/storage-3d', title: 'Storage 3D', icon: Warehouse, keywords: 'racks shelves bins drawers storage', perm: P.STORAGE_VIEW },
+  { path: '/inventory', title: 'Inventory', icon: Boxes, keywords: 'stock movements in out transactions', perm: P.STOCK_ADJUST },
+  { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', perm: P.PROJECTS_VIEW },
+  { path: '/purchases', title: 'Purchases', icon: ShoppingCart, keywords: 'invoices orders buy', perm: P.PURCHASES_VIEW },
+  { path: '/suppliers', title: 'Suppliers', icon: Store, keywords: 'vendors distributors', perm: P.SUPPLIERS_VIEW },
+  { path: '/reports', title: 'Reports', icon: BarChart3, keywords: 'analytics charts export', perm: P.REPORTS_VIEW },
+  { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', perm: null },
+  { path: '/settings', title: 'Settings', icon: Settings, keywords: 'preferences users configuration', perm: SETTINGS_ACCESS },
 ];
 
 const PAGE_BY_PATH = Object.fromEntries(PAGES.map((p) => [p.path, p]));
@@ -110,8 +110,8 @@ const SectionLabel = ({ children }) => (
 
 const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const admin = isAdmin(role);
+  const { can } = useAuth();
+  const allowed = (p) => !p.perm || can(p.perm);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const [query, setQuery] = useState('');
@@ -154,15 +154,16 @@ const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
   }, [open, debouncedTerm]);
 
   // ---- Build the item list -----------------------------------------------------------
-  const pages = useMemo(() => PAGES.filter((p) => admin || !p.adminOnly), [admin]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pages = useMemo(() => PAGES.filter(allowed), [can]);
 
   const actions = useMemo(() => [
     { id: 'open-3d', title: 'Open 3D storage', subtitle: 'Walk the racks and find a drawer', icon: BoxIcon, keywords: 'storage racks locate find', run: () => navigate('/storage-3d') },
     { id: 'check-bom', title: 'Check a BOM file', subtitle: 'Upload a BOM / Excel to see what is in stock', icon: FileSpreadsheet, keywords: 'bom excel upload availability', run: () => (onCheckBom ? onCheckBom() : navigate('/components')) },
-    ...(admin ? [{ id: 'record-movement', title: 'Record stock movement', subtitle: 'Stock in or stock out', icon: Boxes, keywords: 'inventory stock in out issue receive', run: () => navigate('/inventory') }] : []),
+    ...(can(P.STOCK_ADJUST) ? [{ id: 'record-movement', title: 'Record stock movement', subtitle: 'Stock in or stock out', icon: Boxes, keywords: 'inventory stock in out issue receive', run: () => navigate('/inventory') }] : []),
     { id: 'shortcuts', title: 'Keyboard shortcuts', subtitle: 'See every shortcut', icon: Keyboard, keywords: 'help hotkeys keys', run: () => onShowShortcuts?.() },
     { id: 'switch-module', title: 'Switch module', subtitle: 'Back to the module picker', icon: ArrowLeftRight, keywords: 'library books modules', run: () => navigate('/modules') },
-  ], [admin, navigate, onCheckBom, onShowShortcuts]);
+  ], [can, navigate, onCheckBom, onShowShortcuts]);
 
   const openComponent = (c) => navigate(`/components?q=${encodeURIComponent(c.componentName || c.itemCode || '')}`);
 
@@ -196,7 +197,7 @@ const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
     if (!term) {
       // Empty box: recents first, then everything browsable.
       const recentItems = recent.map((r) => {
-        if (r.kind === 'page' && PAGE_BY_PATH[r.path] && (admin || !PAGE_BY_PATH[r.path].adminOnly)) return pageItem(PAGE_BY_PATH[r.path]);
+        if (r.kind === 'page' && PAGE_BY_PATH[r.path] && allowed(PAGE_BY_PATH[r.path])) return pageItem(PAGE_BY_PATH[r.path]);
         if (r.kind === 'action') { const a = actions.find((x) => x.id === r.id); return a ? actionItem(a) : null; }
         if (r.kind === 'component' && r.component) return componentItem(r.component, 'recent');
         return null;

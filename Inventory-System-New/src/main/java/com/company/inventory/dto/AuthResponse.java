@@ -18,6 +18,13 @@ public class AuthResponse {
     private String role;
     /** The account's name, so the UI can greet a person rather than an email address. */
     private String username;
+    /** The company the account belongs to (shown in the header). */
+    private Long companyId;
+    private String companyName;
+    /** Role display name ("Owner", "Store Keeper", ...). */
+    private String roleName;
+    /** Effective permission names; the UI shows/hides features with these. */
+    private java.util.List<String> permissions;
 
     public AuthResponse(String token, String email, String role) {
         this.token = token;
