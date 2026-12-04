@@ -29,7 +29,7 @@ public interface BookRepository extends JpaRepository<Book, Long> {
      * Returns 0 when no coded rows exist yet.
      */
     @Query(value = "SELECT COALESCE(MAX(CAST(SUBSTRING(book_code, 3) AS UNSIGNED)), 0) "
-            + "FROM books WHERE book_code REGEXP '^BK[0-9]+$'", nativeQuery = true)
+            + "FROM books WHERE company_id = :#{T(com.company.inventory.tenant.TenantContext).current()} AND book_code REGEXP '^BK[0-9]+$'", nativeQuery = true)
     long findMaxBookCodeNumber();
 
     @Query("SELECT COALESCE(SUM(b.totalCopies), 0) FROM Book b")

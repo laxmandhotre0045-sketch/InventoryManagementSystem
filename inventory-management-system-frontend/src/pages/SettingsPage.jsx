@@ -503,7 +503,7 @@ const TeamMembersManager = ({ notify }) => {
 
 // ---- Settings page ---------------------------------------------------------
 const SettingsPage = () => {
-  const { role } = useAuth();
+  const { role, setCompanyName } = useAuth();
   const manageUsers = canManageUsers(role);
   const [grouped, setGrouped] = useState({});
   const [values, setValues] = useState({});
@@ -560,6 +560,8 @@ const SettingsPage = () => {
     try {
       const res = await updateSettings(payload);
       if (res.data) setGrouped(res.data);
+      // The company name also shows in the top bar; the backend renames the company too.
+      if (payload['company.name']?.trim()) setCompanyName(payload['company.name'].trim());
       notify('Settings saved', 'success');
     } catch (err) {
       notify(err.response?.data?.message || 'Failed to save settings', 'error');

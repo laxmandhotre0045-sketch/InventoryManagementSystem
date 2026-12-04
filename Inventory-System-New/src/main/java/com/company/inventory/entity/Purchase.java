@@ -34,7 +34,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Purchase {
+public class Purchase extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,7 +47,7 @@ public class Purchase {
     @Column(name = "supplier_name", length = 150)
     private String supplierName;
 
-    @Column(name = "invoice_number", nullable = false, unique = true, length = 120)
+    @Column(name = "invoice_number", nullable = false, length = 120)
     private String invoiceNumber;
 
     private LocalDate purchaseDate;

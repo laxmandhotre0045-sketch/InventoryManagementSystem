@@ -28,14 +28,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
-        return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail())
-                .password(user.getPassword())
-                .authorities(authoritiesFor(user.getRole()))
-                // A deactivated account is rejected by the DaoAuthenticationProvider,
-                // so suspending someone takes effect on their next sign-in attempt.
-                .disabled(!user.isEnabled())
-                .build();
+        // A deactivated account is rejected by the DaoAuthenticationProvider,
+        // so suspending someone takes effect on their next sign-in attempt.
+        return new com.company.inventory.security.AppUserPrincipal(
+                user.getEmail(), user.getPassword(), user.isEnabled(),
+                authoritiesFor(user.getRole()), user.getCompanyId());
     }
 
     /**

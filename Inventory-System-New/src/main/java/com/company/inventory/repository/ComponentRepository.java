@@ -47,7 +47,7 @@ public interface ComponentRepository extends JpaRepository<ComponentItem, Long>,
      * Compared numerically, so numbering continues correctly past C9999.
      */
     @Query(value = "SELECT COALESCE(MAX(CAST(SUBSTRING(item_code, 2) AS UNSIGNED)), 0) "
-            + "FROM components WHERE item_code REGEXP '^C[0-9]+$'", nativeQuery = true)
+            + "FROM components WHERE company_id = :#{T(com.company.inventory.tenant.TenantContext).current()} AND item_code REGEXP '^C[0-9]+$'", nativeQuery = true)
     long findMaxItemCodeNumber();
 
     /**

@@ -16,6 +16,7 @@ import com.company.inventory.exception.ResourceInUseException;
 import com.company.inventory.exception.ResourceNotFoundException;
 import com.company.inventory.repository.UserRepository;
 import com.company.inventory.service.UserService;
+import com.company.inventory.tenant.TenantContext;
 
 @Service
 @Transactional
@@ -32,7 +33,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public List<UserResponse> list() {
-        return userRepository.findAll().stream()
+        return userRepository.findAllByCompanyId(TenantContext.current()).stream()
                 .sorted((a, b) -> {
                     // Master admin first, then admins, then by id — the owner account
                     // should always be the first row in the management table.
@@ -60,6 +61,7 @@ public class UserServiceImpl implements UserService {
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
+                .companyId(TenantContext.current())
                 .active(Boolean.TRUE)
                 .build();
         return toResponse(userRepository.save(user));
@@ -160,14 +162,14 @@ public class UserServiceImpl implements UserService {
     /** Keeps at least one account able to administer the system. */
     private void guardLastAdmin(User user, Role newRole) {
         if (user.getRole() == Role.ADMIN && newRole != Role.ADMIN
-                && userRepository.countByRole(Role.ADMIN) <= 1
-                && !userRepository.existsByRole(Role.MASTER_ADMIN)) {
+                && userRepository.countByRoleAndCompanyId(Role.ADMIN, TenantContext.current()) <= 1
+                && !userRepository.existsByRoleAndCompanyId(Role.MASTER_ADMIN, TenantContext.current())) {
             throw new ResourceInUseException("Cannot change the role of the last remaining administrator");
         }
     }
 
     private User require(Long id) {
-        return userRepository.findById(id)
+        return userRepository.findByIdAndCompanyId(id, TenantContext.current())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + id));
     }
 

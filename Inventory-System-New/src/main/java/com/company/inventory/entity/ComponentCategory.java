@@ -34,20 +34,20 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "component_categories", indexes = {
-        @Index(name = "idx_component_categories_name", columnList = "name", unique = true)
+        @Index(name = "idx_component_categories_name", columnList = "name")
 })
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ComponentCategory {
+public class ComponentCategory extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column(length = 300)

@@ -23,13 +23,13 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Supplier {
+public class Supplier extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "supplier_code", unique = true, length = 50)
+    @Column(name = "supplier_code", length = 50)
     private String supplierCode;
 
     @Column(name = "supplier_name", nullable = false, length = 150)

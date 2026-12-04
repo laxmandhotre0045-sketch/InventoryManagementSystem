@@ -25,7 +25,7 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "app_settings", indexes = {
-        @Index(name = "idx_app_settings_key", columnList = "setting_key", unique = true),
+        @Index(name = "idx_app_settings_key", columnList = "setting_key"),
         @Index(name = "idx_app_settings_category", columnList = "category")
 })
 @Getter
@@ -33,13 +33,13 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AppSetting {
+public class AppSetting extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "setting_key", nullable = false, unique = true, length = 100)
+    @Column(name = "setting_key", nullable = false, length = 100)
     private String settingKey;
 
     @Column(name = "setting_value", length = 2000)

@@ -29,7 +29,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ComponentItem {
+public class ComponentItem extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,10 +43,10 @@ public class ComponentItem {
      * Immutability is enforced in the service layer: the request DTO carries no
      * code and ComponentMapper.updateEntity never writes this field.
      */
-    @Column(name = "item_code", unique = true, length = 20)
+    @Column(name = "item_code", length = 20)
     private String itemCode;
 
-    @Column(name = "component_name", nullable = false, unique = true, length = 150)
+    @Column(name = "component_name", nullable = false, length = 150)
     private String componentName;
 
     /**
