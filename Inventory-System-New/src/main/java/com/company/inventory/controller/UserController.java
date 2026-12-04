@@ -38,7 +38,7 @@ import jakarta.validation.Valid;
  */
 @RestController
 @RequestMapping("/users")
-@PreAuthorize("hasRole('MASTER_ADMIN')")
+@PreAuthorize("hasAuthority('PERM_USERS_MANAGE')")
 @Tag(name = "User Management", description = "Master-admin only: manage user accounts and roles")
 public class UserController {
 

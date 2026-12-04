@@ -10,7 +10,7 @@ import { getProjects } from '../api/projectApi';
 import { getComponents } from '../api/componentApi';
 import { getComponentCategories } from '../api/componentCategoryApi';
 import { useAuth } from '../auth/AuthContext';
-import { isAdmin } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import { displayName } from '../utils/displayName';
 import { MetricCard, ChartCard, StatusBadge, EmptyState } from '../components/ui';
 import { colors } from '../theme/tokens';
@@ -151,9 +151,11 @@ const glowBar = (color) => ({
 });
 
 const DashboardPage = () => {
-  const { role, email, username } = useAuth();
+  const { can, email, username } = useAuth();
   const navigate = useNavigate();
-  const admin = isAdmin(role);
+  // Stock snapshot export needs report access; Reorder needs purchase rights.
+  const admin = can(P.REPORTS_VIEW);
+  const canReorder = can(P.PURCHASES_EDIT);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [summary, setSummary] = useState(null);
@@ -450,7 +452,7 @@ const DashboardPage = () => {
             sx={brightPanelSx}
             title="Low Stock Alerts"
             subtitle="Components at or below their reorder point"
-            action={admin && lowStock.length > 0 ? <ViewAll onClick={() => navigate('/components')} /> : null}
+            action={can(P.COMPONENTS_VIEW) && lowStock.length > 0 ? <ViewAll onClick={() => navigate('/components')} /> : null}
           >
             {loading ? (
               <PanelSkeleton rows={4} />
@@ -484,7 +486,7 @@ const DashboardPage = () => {
                             {shortfall > 0 ? `${num(shortfall)} short` : 'at reorder level'}
                           </Typography>
                         </Box>
-                        {admin && (
+                        {canReorder && (
                           <Tooltip title="Raise a purchase order">
                             <Button variant="outlined" size="small" startIcon={<RotateCcw size={16} />} onClick={() => navigate('/purchases')} sx={{ flexShrink: 0 }}>
                               Reorder

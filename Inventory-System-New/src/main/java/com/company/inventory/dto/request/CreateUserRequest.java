@@ -24,6 +24,9 @@ public class CreateUserRequest {
     @Size(min = 6, message = "Password must be at least 6 characters")
     private String password;
 
-    @NotNull(message = "Role is required")
+    /** Legacy ADMIN / USER; used only when accessRoleId is not given. */
     private Role role;
+
+    /** The company role to assign (see /roles). */
+    private Long accessRoleId;
 }

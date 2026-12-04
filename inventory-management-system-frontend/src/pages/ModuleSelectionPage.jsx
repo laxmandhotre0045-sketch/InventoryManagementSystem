@@ -2,7 +2,7 @@ import { Box, Typography, Button, Card, Chip } from '@mui/material';
 import { Boxes, Library, ArrowRight, LogOut, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { isAdmin } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import BrandLogo from '../components/ui/BrandLogo';
 import { colors, shadows } from '../theme/tokens';
 
@@ -34,8 +34,8 @@ const modules = [
 
 const ModuleSelectionPage = () => {
   const navigate = useNavigate();
-  const { email, role, logout } = useAuth();
-  const admin = isAdmin(role);
+  const { email, logout, can } = useAuth();
+
   const name = email?.split('@')[0] || 'there';
 
   return (
@@ -73,7 +73,7 @@ const ModuleSelectionPage = () => {
         >
           {modules.map((m) => {
             const Icon = m.icon;
-            const locked = m.adminOnly && !admin;
+            const locked = m.adminOnly && !can(P.LIBRARY_ACCESS);
             return (
               <Card
                 key={m.key}
@@ -109,7 +109,7 @@ const ModuleSelectionPage = () => {
                     <Chip
                       size="small"
                       icon={<Lock size={13} />}
-                      label="Admins only"
+                      label="No access"
                       sx={{ bgcolor: '#F2F1EE', color: colors.textSecondary, fontWeight: 600, '& .MuiChip-icon': { color: colors.textSecondary } }}
                     />
                   )}

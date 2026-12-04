@@ -8,6 +8,9 @@ import com.company.inventory.entity.Role;
 import com.company.inventory.entity.User;
 import com.company.inventory.repository.UserRepository;
 import com.company.inventory.security.JwtService;
+import com.company.inventory.security.PermissionResolver;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import com.company.inventory.service.CompanyService;
 import com.company.inventory.tenant.TenantContext;
 import jakarta.validation.Valid;
@@ -32,6 +35,7 @@ public class AuthController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CompanyService companyService;
+    private final PermissionResolver permissionResolver;
 
     /** Self-service company sign-up. Turn off with SIGNUP_ENABLED=false for invite-only installs. */
     @Value("${app.signup.enabled:true}")
@@ -41,7 +45,9 @@ public class AuthController {
                           JwtService jwtService,
                           UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
-                          CompanyService companyService) {
+                          CompanyService companyService,
+                          PermissionResolver permissionResolver) {
+        this.permissionResolver = permissionResolver;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
@@ -70,7 +76,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('PERM_USERS_MANAGE')")
     public ResponseEntity<ApiResponse<String>> register(@Valid @RequestBody AuthRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
             return ResponseEntity.badRequest()
@@ -93,11 +99,26 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("User registered successfully", null));
     }
 
+    /**
+     * The signed-in account as the UI needs it (no new token). Called on page load so a role
+     * changed by the owner takes effect in the UI without signing out.
+     */
+    @GetMapping("/me")
+    public ResponseEntity<AuthResponse> me(Authentication authentication) {
+        User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+        return ResponseEntity.ok(describe(user, null));
+    }
+
     private AuthResponse tokenFor(User user) {
-        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
+        return describe(user, jwtService.generateToken(user.getEmail(), user.getRole().name()));
+    }
+
+    private AuthResponse describe(User user, String token) {
         AuthResponse response = new AuthResponse(token, user.getEmail(), user.getRole().name(), user.getUsername());
         response.setCompanyId(user.getCompanyId());
         response.setCompanyName(companyService.nameOf(user.getCompanyId()));
+        response.setRoleName(permissionResolver.roleName(user));
+        response.setPermissions(permissionResolver.effective(user).stream().map(Enum::name).sorted().toList());
         return response;
     }
 }

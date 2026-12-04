@@ -10,17 +10,22 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import com.company.inventory.entity.Permission;
 import com.company.inventory.entity.Role;
 import com.company.inventory.entity.User;
 import com.company.inventory.repository.UserRepository;
+import com.company.inventory.security.AppUserPrincipal;
+import com.company.inventory.security.PermissionResolver;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final PermissionResolver permissionResolver;
 
-    public CustomUserDetailsService(UserRepository userRepository) {
+    public CustomUserDetailsService(UserRepository userRepository, PermissionResolver permissionResolver) {
         this.userRepository = userRepository;
+        this.permissionResolver = permissionResolver;
     }
 
     @Override
@@ -30,24 +35,23 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         // A deactivated account is rejected by the DaoAuthenticationProvider,
         // so suspending someone takes effect on their next sign-in attempt.
-        return new com.company.inventory.security.AppUserPrincipal(
-                user.getEmail(), user.getPassword(), user.isEnabled(),
-                authoritiesFor(user.getRole()), user.getCompanyId());
+        // Permissions are read fresh on every request, so a role change applies immediately.
+        return new AppUserPrincipal(user.getEmail(), user.getPassword(), user.isEnabled(),
+                authoritiesFor(user), user.getCompanyId());
     }
 
     /**
-     * The master admin also carries ROLE_ADMIN.
-     *
-     * <p>Every existing rule in SecurityConfig and every {@code @PreAuthorize("hasRole('ADMIN')")}
-     * therefore keeps working for the owner account, and MASTER_ADMIN is layered on top purely
-     * as the extra privilege needed for account management — rather than the master admin
-     * silently losing access to the rest of the application.</p>
+     * ROLE_* (owner / legacy level) plus one PERM_* authority per permission. SecurityConfig and
+     * {@code @PreAuthorize} check the PERM_* ones; the owner also carries ROLE_ADMIN as before.
      */
-    private static List<GrantedAuthority> authoritiesFor(Role role) {
+    private List<GrantedAuthority> authoritiesFor(User user) {
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
-        if (role == Role.MASTER_ADMIN) {
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+        if (user.getRole() == Role.MASTER_ADMIN) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        for (Permission p : permissionResolver.effective(user)) {
+            authorities.add(new SimpleGrantedAuthority(p.authority()));
         }
         return authorities;
     }

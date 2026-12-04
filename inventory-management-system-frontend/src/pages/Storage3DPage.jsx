@@ -22,7 +22,7 @@ import {
   createStorageRack, deleteStorageRack, getRackLayout, updateStorageRack,
 } from '../api/storageRackApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import { formatCurrency } from '../utils/currency';
 import { colors, shadows } from '../theme/tokens';
 
@@ -66,8 +66,8 @@ const isTyping = (e) => {
  *   ?rack=<code>[&shelf=&bin=]      fly to a unit, or straight into one drawer (QR labels)
  */
 const Storage3DPage = () => {
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.STORAGE_EDIT);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const stageRef = useRef(null);

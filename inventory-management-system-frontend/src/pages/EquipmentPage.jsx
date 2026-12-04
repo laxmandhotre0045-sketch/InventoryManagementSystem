@@ -8,7 +8,7 @@ import {
   getEquipment, searchEquipment, createEquipment, updateEquipment, deleteEquipment,
 } from '../api/equipmentApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import EquipmentDetailsDrawer from '../components/equipment/EquipmentDetailsDrawer';
@@ -49,8 +49,8 @@ const equipmentStatus = (s) => {
 };
 
 const EquipmentPage = () => {
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.EQUIPMENT_EDIT);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(0);
