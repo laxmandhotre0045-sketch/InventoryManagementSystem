@@ -32,7 +32,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ItemSpecification {
+public class ItemSpecification extends TenantScoped {
 
     public static final String COMPONENT = "COMPONENT";
     public static final String EQUIPMENT = "EQUIPMENT";

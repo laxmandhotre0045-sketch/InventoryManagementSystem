@@ -20,6 +20,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.company.inventory.tenant.TenantContext;
+
 import com.company.inventory.dto.response.PurchaseBinEntry;
 import com.company.inventory.dto.response.PurchaseDeletePreview;
 import com.company.inventory.entity.AuditLog;
@@ -242,18 +244,20 @@ public class PurchaseBinService {
         jdbc.update("insert into purchases (id, created_at, created_by, invoice_file_original_name, invoice_file_path, "
                 + "invoice_file_stored_name, invoice_number, invoice_processing_status, purchase_date, remarks, "
                 + "supplier_name, total_amount, updated_at, supplier_id, invoice_uploaded_at, invoice_uploaded_by, "
-                + "project_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "project_id, company_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 purchaseId, pd.createdAt, pd.createdBy, pd.invoiceFileOriginalName, pd.invoiceFilePath,
                 pd.invoiceFileStoredName, pd.invoiceNumber, pd.invoiceProcessingStatus, pd.purchaseDate, pd.remarks,
                 pd.supplierName, pd.totalAmount, pd.updatedAt, supplierId, pd.invoiceUploadedAt, pd.invoiceUploadedBy,
-                projectId);
+                projectId, TenantContext.current());
         for (ItemData it : s.items) {
             if (it.id != null && !itemRepository.existsById(it.id)) {
-                jdbc.update("insert into purchase_items (id, quantity, total_price, unit_price, component_id, purchase_id) "
-                        + "values (?,?,?,?,?,?)", it.id, it.quantity, it.totalPrice, it.unitPrice, it.componentId, purchaseId);
+                jdbc.update("insert into purchase_items (id, quantity, total_price, unit_price, component_id, purchase_id, company_id) "
+                        + "values (?,?,?,?,?,?,?)", it.id, it.quantity, it.totalPrice, it.unitPrice, it.componentId, purchaseId,
+                        TenantContext.current());
             } else {
-                jdbc.update("insert into purchase_items (quantity, total_price, unit_price, component_id, purchase_id) "
-                        + "values (?,?,?,?,?)", it.quantity, it.totalPrice, it.unitPrice, it.componentId, purchaseId);
+                jdbc.update("insert into purchase_items (quantity, total_price, unit_price, component_id, purchase_id, company_id) "
+                        + "values (?,?,?,?,?,?)", it.quantity, it.totalPrice, it.unitPrice, it.componentId, purchaseId,
+                        TenantContext.current());
             }
         }
 
@@ -284,9 +288,9 @@ public class PurchaseBinService {
                 }
                 Long entryId = f.id != null && !stockRepository.existsById(f.id) ? f.id : null;
                 jdbc.update("insert into project_stock (id, created_at, created_by, notes, purchase_id, quantity, source, "
-                        + "unit_price, component_id, project_id) values (?,?,?,?,?,?,?,?,?,?)",
+                        + "unit_price, component_id, project_id, company_id) values (?,?,?,?,?,?,?,?,?,?,?)",
                         entryId, f.createdAt, f.createdBy, f.notes, purchaseId, f.quantity, f.source, f.unitPrice,
-                        f.componentId, f.projectId);
+                        f.componentId, f.projectId, TenantContext.current());
             }
         }
         for (Long eqId : s.equipmentIds) {

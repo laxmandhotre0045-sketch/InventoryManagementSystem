@@ -202,6 +202,8 @@ public class DataInitializer implements CommandLineRunner {
                 .email(normalisedEmail)
                 .password(passwordEncoder.encode(password))
                 .role(role)
+                // Seeded accounts belong to the original company.
+                .companyId(com.company.inventory.tenant.TenantContext.DEFAULT_COMPANY_ID)
                 .build());
         log.info("Seeded {} account: {}", role, normalisedEmail);
     }
@@ -214,7 +216,7 @@ public class DataInitializer implements CommandLineRunner {
      * which fails the insert and, before this was handled, took the whole application down with
      * it. Suffixes are appended until a free name is found.</p>
      */
-    private String uniqueUsernameFor(String email) {
+    public String uniqueUsernameFor(String email) {
         int at = email.indexOf('@');
         String base = (at > 0 ? email.substring(0, at) : email).replaceAll("[^A-Za-z0-9._-]", "");
         if (base.isBlank()) {

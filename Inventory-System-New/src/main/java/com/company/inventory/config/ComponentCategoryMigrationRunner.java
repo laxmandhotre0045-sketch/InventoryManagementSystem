@@ -45,13 +45,15 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @Order(15)
+// Legacy data only ever belonged to the original company (id 1), so every statement here is
+// limited to it. New companies get their starter categories from CompanyProvisioner.
 public class ComponentCategoryMigrationRunner implements CommandLineRunner {
 
     /**
      * Starter catalogue for a brand-new database, so the category dropdown is never empty
      * on first use. Applied only when no categories exist at all.
      */
-    private static final List<String> STARTER_CATEGORIES = List.of(
+    public static final List<String> STARTER_CATEGORIES = List.of(
             "Resistor", "Capacitor", "IC", "Diode", "Transistor",
             "Inductor", "Connector", "Sensor", "Microcontroller", "Module", "Other");
 
@@ -104,7 +106,7 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
      */
     private void seedStarterCatalogueIfEmpty() {
         Integer existing = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM component_categories", Integer.class);
+                "SELECT COUNT(*) FROM component_categories WHERE company_id = 1", Integer.class);
         if (existing != null && existing > 0) {
             return;
         }
@@ -131,7 +133,7 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
         // its old text is history, not a request for a category.
         List<String> legacyNames = jdbcTemplate.queryForList(
                 "SELECT DISTINCT TRIM(category) FROM components "
-                        + "WHERE category_id IS NULL "
+                        + "WHERE company_id = 1 AND category_id IS NULL "
                         + "  AND category IS NOT NULL AND TRIM(category) <> ''",
                 String.class);
 
@@ -156,9 +158,9 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
     private void linkComponentsToLegacyCategories() {
         int linked = jdbcTemplate.update(
                 "UPDATE components c "
-                        + "JOIN component_categories cc ON LOWER(TRIM(c.category)) = LOWER(cc.name) "
+                        + "JOIN component_categories cc ON LOWER(TRIM(c.category)) = LOWER(cc.name) AND cc.company_id = c.company_id "
                         + "SET c.category_id = cc.id "
-                        + "WHERE c.category_id IS NULL "
+                        + "WHERE c.company_id = 1 AND c.category_id IS NULL "
                         + "  AND c.category IS NOT NULL AND TRIM(c.category) <> ''");
         if (linked > 0) {
             log.info("Linked {} existing component(s) to their category.", linked);
@@ -168,7 +170,7 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
     /** Everything still unlinked — legacy value was blank, or predates the column. */
     private void assignFallbackCategory() {
         Integer remaining = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM components WHERE category_id IS NULL", Integer.class);
+                "SELECT COUNT(*) FROM components WHERE company_id = 1 AND category_id IS NULL", Integer.class);
         if (remaining == null || remaining == 0) {
             return;
         }
@@ -182,7 +184,7 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
         }
 
         int updated = jdbcTemplate.update(
-                "UPDATE components SET category_id = ? WHERE category_id IS NULL", fallbackId);
+                "UPDATE components SET category_id = ? WHERE company_id = 1 AND category_id IS NULL", fallbackId);
         log.info("Assigned '{}' to {} component(s) that had no category.", UNCATEGORIZED, updated);
     }
 
@@ -201,15 +203,15 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
         // "does it exist?" query and then both insert. The unique index is the
         // final backstop if they interleave anyway.
         return jdbcTemplate.update(
-                "INSERT INTO component_categories (name, created_at, updated_at) "
-                        + "SELECT ?, NOW(), NOW() FROM DUAL "
-                        + "WHERE NOT EXISTS (SELECT 1 FROM component_categories WHERE LOWER(name) = LOWER(?))",
+                "INSERT INTO component_categories (company_id, name, created_at, updated_at) "
+                        + "SELECT 1, ?, NOW(), NOW() FROM DUAL "
+                        + "WHERE NOT EXISTS (SELECT 1 FROM component_categories WHERE company_id = 1 AND LOWER(name) = LOWER(?))",
                 cleaned, cleaned);
     }
 
     private Long findCategoryId(String name) {
         List<Long> ids = jdbcTemplate.queryForList(
-                "SELECT id FROM component_categories WHERE LOWER(name) = LOWER(?) LIMIT 1",
+                "SELECT id FROM component_categories WHERE company_id = 1 AND LOWER(name) = LOWER(?) LIMIT 1",
                 Long.class, name);
         return ids.isEmpty() ? null : ids.get(0);
     }
@@ -219,7 +221,7 @@ public class ComponentCategoryMigrationRunner implements CommandLineRunner {
         List<String> summary = jdbcTemplate.query(
                 "SELECT cc.name, COUNT(c.id) AS n FROM component_categories cc "
                         + "LEFT JOIN components c ON c.category_id = cc.id "
-                        + "GROUP BY cc.id, cc.name ORDER BY cc.name",
+                        + "WHERE cc.company_id = 1 GROUP BY cc.id, cc.name ORDER BY cc.name",
                 (rs, rowNum) -> rs.getString("name") + "=" + rs.getInt("n"));
         if (!summary.isEmpty()) {
             log.info("Component categories: {}", String.join(", ", summary));

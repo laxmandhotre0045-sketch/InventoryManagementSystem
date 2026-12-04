@@ -40,6 +40,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String path = request.getServletPath();
         return path.equals(apiProperties.getPrefix() + "/auth/login")
+                || path.equals(apiProperties.getPrefix() + "/auth/signup")
                 || path.startsWith("/swagger-ui")
                 || path.equals("/swagger-ui.html")
                 || path.startsWith("/v3/api-docs")
@@ -78,6 +79,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
+                    // Every query in this request is now limited to the user's company.
+                    if (userDetails instanceof AppUserPrincipal principal && principal.getCompanyId() != null) {
+                        com.company.inventory.tenant.TenantContext.set(principal.getCompanyId());
+                    }
                 }
             }
         } catch (Exception ex) {

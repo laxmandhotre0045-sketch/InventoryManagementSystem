@@ -24,7 +24,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class Equipment {
+public class Equipment extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,13 +35,13 @@ public class Equipment {
      * Assigned once on creation and never editable by users (the request DTO
      * carries no code and EquipmentMapper.updateEntity never writes this field).
      */
-    @Column(name = "item_code", unique = true, length = 20)
+    @Column(name = "item_code", length = 20)
     private String itemCode;
 
     @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(unique = true, length = 100)
+    @Column(length = 100)
     private String serialNumber;
 
     @Column(length = 100)

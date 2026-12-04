@@ -54,6 +54,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 api + "/auth/login",
+                                api + "/auth/signup",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
@@ -81,6 +82,7 @@ public class SecurityConfig {
                                 api + "/storage-racks/**",
                                 api + "/projects/**",
                                 api + "/dashboard/**",
+                                api + "/company",
                                 api + "/notifications/**",
                                 api + "/settings/**"
                         ).hasAnyRole("ADMIN", "USER")

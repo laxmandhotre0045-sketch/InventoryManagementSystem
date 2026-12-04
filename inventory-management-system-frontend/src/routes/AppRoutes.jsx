@@ -22,6 +22,7 @@ const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const Storage3DPage = lazy(() => import('../pages/Storage3DPage'));
+const SignupPage = lazy(() => import('../pages/SignupPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -54,6 +55,16 @@ const AppRoutes = () => {
       <Route
         path="/login"
         element={isAuthenticated ? <Navigate to="/modules" replace /> : <LoginPage />}
+      />
+
+      {/* Public: self-service company sign-up (creates a new company + owner account). */}
+      <Route
+        path="/signup"
+        element={
+          isAuthenticated
+            ? <Navigate to="/modules" replace />
+            : <Suspense fallback={<PageFallback />}><SignupPage /></Suspense>
+        }
       />
 
       {/* Public: phone invoice capture (reached by scanning the desktop QR). No auth. */}

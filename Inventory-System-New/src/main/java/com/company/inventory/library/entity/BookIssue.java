@@ -1,5 +1,7 @@
 package com.company.inventory.library.entity;
 
+import com.company.inventory.entity.TenantScoped;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -40,7 +42,7 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class BookIssue {
+public class BookIssue extends TenantScoped {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

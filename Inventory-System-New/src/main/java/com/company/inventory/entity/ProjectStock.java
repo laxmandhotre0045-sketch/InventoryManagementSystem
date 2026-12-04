@@ -40,7 +40,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class ProjectStock {
+public class ProjectStock extends TenantScoped {
 
     /** Bought for the project by hand (stock was added). */
     public static final String BOUGHT = "BOUGHT";
