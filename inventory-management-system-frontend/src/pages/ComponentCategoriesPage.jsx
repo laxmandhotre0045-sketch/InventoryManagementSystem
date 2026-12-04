@@ -14,7 +14,7 @@ import {
 } from '../api/componentCategoryApi';
 import { getComponents } from '../api/componentApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import ComponentDetailsDrawer from '../components/components/ComponentDetailsDrawer';
@@ -48,8 +48,8 @@ const UNSPECIFIED_VALUE = 'Unspecified value';
  */
 const ComponentCategoriesPage = () => {
   const navigate = useNavigate();
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.COMPONENTS_EDIT);
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);

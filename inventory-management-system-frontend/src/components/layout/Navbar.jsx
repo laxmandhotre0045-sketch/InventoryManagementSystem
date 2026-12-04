@@ -9,6 +9,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { roleLabel } from '../../utils/roleUtils';
+import { SETTINGS_ACCESS } from '../../auth/permissions';
 import SearchBar from '../ui/SearchBar';
 import NotificationBell from '../common/NotificationBell';
 import VoiceCommandButton from '../voice/VoiceCommandButton';
@@ -36,7 +37,7 @@ const Navbar = ({
   onMenuClick, onToggleCollapse, collapsed, sidebarWidth,
   paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
 }) => {
-  const { email, role, logout, companyName } = useAuth();
+  const { email, role, roleName, logout, companyName, can } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
@@ -201,7 +202,7 @@ const Navbar = ({
               {email?.split('@')[0] || 'User'}
             </Typography>
             <Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted, lineHeight: 1.25 }}>
-              {roleLabel(role)}
+              {roleName || roleLabel(role)}
             </Typography>
           </Box>
         </Box>
@@ -217,7 +218,7 @@ const Navbar = ({
           <Box sx={{ px: 2, py: 1.5 }}>
             <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }} noWrap>{email}</Typography>
             <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted }}>
-              {roleLabel(role)}{companyName ? ` · ${companyName}` : ''}
+              {roleName || roleLabel(role)}{companyName ? ` · ${companyName}` : ''}
             </Typography>
           </Box>
           <Divider />
@@ -225,7 +226,7 @@ const Navbar = ({
             <ListItemIcon><LayoutGrid size={18} /></ListItemIcon>
             Switch Module
           </MenuItem>
-          {role === 'ADMIN' && (
+          {can(SETTINGS_ACCESS) && (
             <MenuItem onClick={() => { setAnchorEl(null); navigate('/settings'); }}>
               <ListItemIcon><Settings size={18} /></ListItemIcon>
               Settings

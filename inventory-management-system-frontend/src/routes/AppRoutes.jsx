@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ProtectedRoute from '../auth/ProtectedRoute';
 import RoleRoute from '../auth/RoleRoute';
+import { P, SETTINGS_ACCESS } from '../auth/permissions';
 import Layout from '../components/layout/Layout';
 import ScrollToTop from '../components/common/ScrollToTop';
 import RouteProgress from '../components/common/RouteProgress';
@@ -98,47 +99,47 @@ const AppRoutes = () => {
         />
         <Route
           path="equipment"
-          element={<Suspense fallback={<PageFallback />}><EquipmentPage /></Suspense>}
+          element={<RoleRoute perm={P.EQUIPMENT_VIEW}><Suspense fallback={<PageFallback />}><EquipmentPage /></Suspense></RoleRoute>}
         />
         <Route
           path="components"
-          element={<Suspense fallback={<PageFallback />}><ComponentsPage /></Suspense>}
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><ComponentsPage /></Suspense></RoleRoute>}
         />
         {/* Readable by USER for the same reason the components list is: the category
             endpoints are open to any signed-in user, and only the create/edit/delete
             controls inside are gated on write access. */}
         <Route
           path="component-categories"
-          element={<Suspense fallback={<PageFallback />}><ComponentCategoriesPage /></Suspense>}
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><ComponentCategoriesPage /></Suspense></RoleRoute>}
         />
         {/* 3D racks — readable by every signed-in user, like the components list. */}
         <Route
           path="storage-3d"
-          element={<Suspense fallback={<PageFallback />}><Storage3DPage /></Suspense>}
+          element={<RoleRoute perm={P.STORAGE_VIEW}><Suspense fallback={<PageFallback />}><Storage3DPage /></Suspense></RoleRoute>}
         />
         <Route
           path="projects"
-          element={<Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense>}
+          element={<RoleRoute perm={P.PROJECTS_VIEW}><Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense></RoleRoute>}
         />
         <Route
           path="projects/:projectId"
-          element={<Suspense fallback={<PageFallback />}><ProjectWorkspacePage /></Suspense>}
+          element={<RoleRoute perm={P.PROJECTS_VIEW}><Suspense fallback={<PageFallback />}><ProjectWorkspacePage /></Suspense></RoleRoute>}
         />
         <Route
           path="inventory"
-          element={<RoleRoute><Suspense fallback={<PageFallback />}><InventoryPage /></Suspense></RoleRoute>}
+          element={<RoleRoute perm={P.STOCK_ADJUST}><Suspense fallback={<PageFallback />}><InventoryPage /></Suspense></RoleRoute>}
         />
         <Route
           path="purchases"
-          element={<RoleRoute><Suspense fallback={<PageFallback />}><PurchasesPage /></Suspense></RoleRoute>}
+          element={<RoleRoute perm={P.PURCHASES_VIEW}><Suspense fallback={<PageFallback />}><PurchasesPage /></Suspense></RoleRoute>}
         />
         <Route
           path="suppliers"
-          element={<RoleRoute><Suspense fallback={<PageFallback />}><SuppliersPage /></Suspense></RoleRoute>}
+          element={<RoleRoute perm={P.SUPPLIERS_VIEW}><Suspense fallback={<PageFallback />}><SuppliersPage /></Suspense></RoleRoute>}
         />
         <Route
           path="reports"
-          element={<RoleRoute><Suspense fallback={<PageFallback />}><ReportsPage /></Suspense></RoleRoute>}
+          element={<RoleRoute perm={P.REPORTS_VIEW}><Suspense fallback={<PageFallback />}><ReportsPage /></Suspense></RoleRoute>}
         />
         <Route
           path="notifications"
@@ -146,7 +147,7 @@ const AppRoutes = () => {
         />
         <Route
           path="settings"
-          element={<RoleRoute><Suspense fallback={<PageFallback />}><SettingsPage /></Suspense></RoleRoute>}
+          element={<RoleRoute perm={SETTINGS_ACCESS}><Suspense fallback={<PageFallback />}><SettingsPage /></Suspense></RoleRoute>}
         />
       </Route>
 
@@ -158,7 +159,7 @@ const AppRoutes = () => {
         path="/library"
         element={
           <ProtectedRoute>
-            <RoleRoute redirectTo="/modules">
+            <RoleRoute perm={P.LIBRARY_ACCESS} redirectTo="/modules">
               <Suspense fallback={<PageFallback />}><LibraryLayout /></Suspense>
             </RoleRoute>
           </ProtectedRoute>

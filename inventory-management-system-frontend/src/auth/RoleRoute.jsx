@@ -1,18 +1,17 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { isAdmin } from '../utils/roleUtils';
+import { P } from './permissions';
 
 /**
- * Admin-only route guard.
+ * Permission route guard. `perm` is one permission or a list (any of them grants access);
+ * without it the route needs Settings access, matching the old admin-only behaviour.
  *
- * `redirectTo` is where a non-admin lands instead — Inventory pages send them back
- * to their dashboard, the Library module sends them to the module picker since they
- * have no Library landing page of their own.
+ * `redirectTo` is where someone without access lands instead.
  */
-const RoleRoute = ({ children, redirectTo = '/dashboard' }) => {
-  const { role } = useAuth();
+const RoleRoute = ({ children, perm = P.SETTINGS_MANAGE, redirectTo = '/dashboard' }) => {
+  const { can } = useAuth();
 
-  if (!isAdmin(role)) {
+  if (!can(perm)) {
     return <Navigate to={redirectTo} replace />;
   }
 

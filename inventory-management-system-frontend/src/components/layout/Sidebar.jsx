@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { isAdmin } from '../../utils/roleUtils';
+import { P, SETTINGS_ACCESS } from '../../auth/permissions';
 import BrandLogo from '../ui/BrandLogo';
 import { colors, layout } from '../../theme/tokens';
 
@@ -17,21 +17,21 @@ const COLLAPSED_WIDTH = layout.sidebarCollapsedWidth;
 
 // Flat, minimal navigation — no group headings (kept intentionally clean).
 const menuItems = [
-  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'USER'] },
-  { label: 'Equipment', path: '/equipment', icon: Cpu, roles: ['ADMIN', 'USER'] },
-  { label: 'Components', path: '/components', icon: CircuitBoard, roles: ['ADMIN', 'USER'] },
-  { label: 'Categories', path: '/component-categories', icon: LayoutGrid, roles: ['ADMIN', 'USER'] },
-  { label: 'Storage 3D', path: '/storage-3d', icon: Warehouse, roles: ['ADMIN', 'USER'] },
-  { label: 'Inventory', path: '/inventory', icon: Boxes, roles: ['ADMIN'] },
-  { label: 'Projects', path: '/projects', icon: FolderKanban, roles: ['ADMIN', 'USER'] },
-  { label: 'Purchases', path: '/purchases', icon: ShoppingCart, roles: ['ADMIN'] },
-  { label: 'Suppliers', path: '/suppliers', icon: Store, roles: ['ADMIN'] },
-  { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['ADMIN'] },
-  { label: 'Settings', path: '/settings', icon: Settings, roles: ['ADMIN'] },
+  { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, perm: null },
+  { label: 'Equipment', path: '/equipment', icon: Cpu, perm: P.EQUIPMENT_VIEW },
+  { label: 'Components', path: '/components', icon: CircuitBoard, perm: P.COMPONENTS_VIEW },
+  { label: 'Categories', path: '/component-categories', icon: LayoutGrid, perm: P.COMPONENTS_VIEW },
+  { label: 'Storage 3D', path: '/storage-3d', icon: Warehouse, perm: P.STORAGE_VIEW },
+  { label: 'Inventory', path: '/inventory', icon: Boxes, perm: P.STOCK_ADJUST },
+  { label: 'Projects', path: '/projects', icon: FolderKanban, perm: P.PROJECTS_VIEW },
+  { label: 'Purchases', path: '/purchases', icon: ShoppingCart, perm: P.PURCHASES_VIEW },
+  { label: 'Suppliers', path: '/suppliers', icon: Store, perm: P.SUPPLIERS_VIEW },
+  { label: 'Reports', path: '/reports', icon: BarChart3, perm: P.REPORTS_VIEW },
+  { label: 'Settings', path: '/settings', icon: Settings, perm: SETTINGS_ACCESS },
 ];
 
 const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
-  const { role } = useAuth();
+  const { can } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
@@ -39,9 +39,8 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
   const isCollapsed = collapsed && !isMobile;
   const width = isCollapsed ? COLLAPSED_WIDTH : DRAWER_WIDTH;
 
-  const items = menuItems.filter((item) =>
-    isAdmin(role) ? item.roles.includes('ADMIN') : item.roles.includes('USER')
-  );
+  // Only the pages this user's role can open.
+  const items = menuItems.filter((item) => !item.perm || can(item.perm));
 
   const handleNav = (path) => {
     navigate(path);

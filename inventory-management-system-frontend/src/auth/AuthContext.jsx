@@ -1,13 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getCompany, login as loginApi, signup as signupApi } from '../api/authApi';
+import { getMe, login as loginApi, signup as signupApi } from '../api/authApi';
 import { setLogoutHandler } from '../api/axiosClient';
+import { legacyPermissions } from './permissions';
 
 const AuthContext = createContext(null);
 
 const STORAGE_KEYS = {
   token: 'token', role: 'role', email: 'email', username: 'username',
-  companyId: 'companyId', companyName: 'companyName',
+  companyId: 'companyId', companyName: 'companyName', roleName: 'roleName', permissions: 'permissions',
+};
+
+const readPermissions = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.permissions);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const AuthProvider = ({ children }) => {
@@ -20,6 +30,9 @@ export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState(() => localStorage.getItem(STORAGE_KEYS.username));
   // The company (tenant) this account belongs to — every screen shows only its data.
   const [companyName, setCompanyNameState] = useState(() => localStorage.getItem(STORAGE_KEYS.companyName));
+  // Role display name ("Owner", "Store Keeper", ...) and the permissions it grants.
+  const [roleName, setRoleName] = useState(() => localStorage.getItem(STORAGE_KEYS.roleName));
+  const [permissions, setPermissions] = useState(readPermissions);
 
   const logout = useCallback(() => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
@@ -28,6 +41,8 @@ export const AuthProvider = ({ children }) => {
     setEmail(null);
     setUsername(null);
     setCompanyNameState(null);
+    setRoleName(null);
+    setPermissions(null);
     navigate('/login', { replace: true });
   }, [navigate]);
 
@@ -40,41 +55,60 @@ export const AuthProvider = ({ children }) => {
     setCompanyNameState(name || null);
   }, []);
 
-  // Sessions from before multi-company have no stored company name: fetch it once.
-  useEffect(() => {
-    if (!token || companyName) return;
-    getCompany().then((c) => setCompanyName(c?.name)).catch(() => {});
-  }, [token, companyName, setCompanyName]);
-
-  const applySession = (data) => {
-    localStorage.setItem(STORAGE_KEYS.token, data.token);
-    localStorage.setItem(STORAGE_KEYS.role, data.role);
-    localStorage.setItem(STORAGE_KEYS.email, data.email);
-    if (data.username) localStorage.setItem(STORAGE_KEYS.username, data.username);
-    else localStorage.removeItem(STORAGE_KEYS.username);
-    if (data.companyId != null) localStorage.setItem(STORAGE_KEYS.companyId, String(data.companyId));
-    if (data.companyName) localStorage.setItem(STORAGE_KEYS.companyName, data.companyName);
-    else localStorage.removeItem(STORAGE_KEYS.companyName);
-    setToken(data.token);
+  /** Stores the account details from a login/signup/me response. */
+  const applyProfile = useCallback((data) => {
+    const store = (key, value) => {
+      if (value == null || value === '') localStorage.removeItem(key);
+      else localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    };
+    if (data.token) store(STORAGE_KEYS.token, data.token);
+    store(STORAGE_KEYS.role, data.role);
+    store(STORAGE_KEYS.email, data.email);
+    store(STORAGE_KEYS.username, data.username);
+    store(STORAGE_KEYS.companyId, data.companyId != null ? String(data.companyId) : null);
+    store(STORAGE_KEYS.companyName, data.companyName);
+    store(STORAGE_KEYS.roleName, data.roleName);
+    store(STORAGE_KEYS.permissions, data.permissions || null);
+    if (data.token) setToken(data.token);
     setRole(data.role);
     setEmail(data.email);
     setUsername(data.username || null);
     setCompanyNameState(data.companyName || null);
+    setRoleName(data.roleName || null);
+    setPermissions(data.permissions || null);
     return data;
-  };
+  }, []);
 
-  const login = async (emailInput, password) => applySession(await loginApi(emailInput, password));
+  // Refresh role & permissions on every app load, so a change made by the owner applies
+  // without signing out (the server enforces them on each request regardless).
+  useEffect(() => {
+    if (!token) return;
+    getMe().then(applyProfile).catch(() => {});
+  }, [token, applyProfile]);
 
-  const signup = async (form) => applySession(await signupApi(form));
+  const login = useCallback(
+    async (emailInput, password) => applyProfile(await loginApi(emailInput, password)),
+    [applyProfile],
+  );
+  const signup = useCallback(async (form) => applyProfile(await signupApi(form)), [applyProfile]);
+
+  const effective = useMemo(
+    () => new Set(permissions || (role ? legacyPermissions(role) : [])),
+    [permissions, role],
+  );
+  /** can('COMPONENTS_EDIT') or can(['A', 'B']) — true when any of them is granted. */
+  const can = useCallback(
+    (perm) => (Array.isArray(perm) ? perm.some((p) => effective.has(p)) : effective.has(perm)),
+    [effective],
+  );
 
   const value = useMemo(
     () => ({
-      token, role, email, username, companyName, isAuthenticated: !!token,
-      login, signup, logout, setCompanyName,
+      token, role, email, username, companyName, roleName, permissions: effective,
+      isAuthenticated: !!token, isOwner: role === 'MASTER_ADMIN',
+      can, login, signup, logout, setCompanyName,
     }),
-    // login/signup only call stable setters, so they need not be dependencies.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [token, role, email, username, companyName, logout, setCompanyName]
+    [token, role, email, username, companyName, roleName, effective, can, login, signup, logout, setCompanyName],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

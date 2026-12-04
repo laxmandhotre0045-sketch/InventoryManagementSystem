@@ -12,7 +12,7 @@ import {
 } from '../api/componentApi';
 import { getComponentCategories } from '../api/componentCategoryApi';
 import { useAuth } from '../auth/AuthContext';
-import { canWrite } from '../utils/roleUtils';
+import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import ComponentDetailsDrawer from '../components/components/ComponentDetailsDrawer';
@@ -35,8 +35,8 @@ const availabilityOf = (row) =>
   (row.quantity > 0 && row.status === 'ACTIVE' ? 'available' : 'not_available');
 
 const ComponentsPage = () => {
-  const { role } = useAuth();
-  const writeAccess = canWrite(role);
+  const { can } = useAuth();
+  const writeAccess = can(P.COMPONENTS_EDIT);
   // The navbar's global search lands here as ?q=… — seed the filter from it.
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();

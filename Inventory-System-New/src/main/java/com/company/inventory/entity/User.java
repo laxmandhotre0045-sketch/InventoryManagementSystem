@@ -52,6 +52,14 @@ public class User {
     private Long companyId;
 
     /**
+     * The company role (permission set) of this account. Null for the owner (who has every
+     * permission) and for accounts that predate roles, which fall back to the built-in role
+     * matching {@link #role}.
+     */
+    @Column(name = "access_role_id")
+    private Long accessRoleId;
+
+    /**
      * Whether the account may sign in. Deactivating is the reversible alternative to
      * deletion, so an account can be suspended without losing its audit trail.
      * Nullable in the column so rows created before this field existed still load;

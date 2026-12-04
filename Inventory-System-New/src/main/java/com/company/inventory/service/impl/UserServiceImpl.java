@@ -17,6 +17,10 @@ import com.company.inventory.exception.ResourceNotFoundException;
 import com.company.inventory.repository.UserRepository;
 import com.company.inventory.service.UserService;
 import com.company.inventory.tenant.TenantContext;
+import com.company.inventory.entity.AccessRole;
+import com.company.inventory.entity.SystemRole;
+import com.company.inventory.security.PermissionResolver;
+import com.company.inventory.service.AccessRoleService;
 
 @Service
 @Transactional
@@ -24,10 +28,35 @@ public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AccessRoleService roleService;
+    private final PermissionResolver permissionResolver;
 
-    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                           AccessRoleService roleService, PermissionResolver permissionResolver) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.roleService = roleService;
+        this.permissionResolver = permissionResolver;
+    }
+
+    /**
+     * The company role to give an account: the chosen role id, or — for older clients that
+     * still send ADMIN / USER — the matching built-in role.
+     */
+    private AccessRole resolveRole(Long accessRoleId, Role legacyRole) {
+        if (accessRoleId != null) {
+            return roleService.require(accessRoleId);
+        }
+        if (legacyRole == null) {
+            throw new IllegalArgumentException("Choose a role for this user");
+        }
+        rejectMasterAdminRole(legacyRole);
+        return roleService.systemRole(SystemRole.forLegacy(legacyRole));
+    }
+
+    /** Keeps the legacy ADMIN/USER column meaningful for older code paths and reports. */
+    private static Role legacyFor(AccessRole role) {
+        return SystemRole.ADMINISTRATOR.name().equals(role.getSystemKey()) ? Role.ADMIN : Role.USER;
     }
 
     @Override
@@ -46,7 +75,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponse create(CreateUserRequest request) {
-        rejectMasterAdminRole(request.getRole());
+        AccessRole accessRole = resolveRole(request.getAccessRoleId(), request.getRole());
 
         String email = request.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
@@ -60,7 +89,8 @@ public class UserServiceImpl implements UserService {
                 .username(username)
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(request.getRole())
+                .role(legacyFor(accessRole))
+                .accessRoleId(accessRole.getId())
                 .companyId(TenantContext.current())
                 .active(Boolean.TRUE)
                 .build();
@@ -76,12 +106,13 @@ public class UserServiceImpl implements UserService {
         // "MASTER_ADMIN is never accepted" rule would block the owner editing itself.
         if (user.getRole() == Role.MASTER_ADMIN) {
             requireSelf(user, actingEmail, "The master admin account can only be edited by itself");
-            if (request.getRole() != Role.MASTER_ADMIN) {
-                throw new ResourceInUseException("The master admin role cannot be changed");
+            if ((request.getRole() != null && request.getRole() != Role.MASTER_ADMIN)
+                    || request.getAccessRoleId() != null) {
+                throw new ResourceInUseException("The owner's role cannot be changed");
             }
-        } else {
-            rejectMasterAdminRole(request.getRole());
         }
+        AccessRole accessRole = user.getRole() == Role.MASTER_ADMIN
+                ? null : resolveRole(request.getAccessRoleId(), request.getRole());
 
         String email = request.getEmail().trim().toLowerCase();
         if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(email)) {
@@ -92,9 +123,10 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("A user with name '" + username + "' already exists");
         }
 
-        if (user.getRole() != Role.MASTER_ADMIN) {
-            guardLastAdmin(user, request.getRole());
-            user.setRole(request.getRole());
+        if (accessRole != null) {
+            guardLastAdmin(user, legacyFor(accessRole));
+            user.setRole(legacyFor(accessRole));
+            user.setAccessRoleId(accessRole.getId());
         }
         user.setUsername(username);
         user.setEmail(email);
@@ -110,6 +142,7 @@ public class UserServiceImpl implements UserService {
         }
         guardLastAdmin(user, role);
         user.setRole(role);
+        user.setAccessRoleId(roleService.systemRole(SystemRole.forLegacy(role)).getId());
         return toResponse(userRepository.save(user));
     }
 
@@ -191,6 +224,8 @@ public class UserServiceImpl implements UserService {
                 .username(u.getUsername())
                 .email(u.getEmail())
                 .role(u.getRole())
+                .accessRoleId(u.getAccessRoleId())
+                .roleName(permissionResolver.roleName(u))
                 .active(u.isEnabled())
                 .masterAdmin(u.getRole() == Role.MASTER_ADMIN)
                 .createdAt(u.getCreatedAt())

@@ -20,6 +20,9 @@ public class UpdateUserRequest {
     @Email(message = "Email must be valid")
     private String email;
 
-    @NotNull(message = "Role is required")
+    /** Legacy ADMIN / USER; used only when accessRoleId is not given. */
     private Role role;
+
+    /** The company role to assign (see /roles). */
+    private Long accessRoleId;
 }
