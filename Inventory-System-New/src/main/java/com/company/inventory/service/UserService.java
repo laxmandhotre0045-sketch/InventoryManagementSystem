@@ -26,7 +26,14 @@ public interface UserService {
 
     UserResponse setActive(Long id, boolean active, String actingEmail);
 
-    void resetPassword(Long id, String newPassword);
+    /** Sets a new password and signs the account out everywhere. Only the owner may reset the owner. */
+    void resetPassword(Long id, String newPassword, String actingEmail);
+
+    /** One-time link the administrator passes on, so the person picks their own password. */
+    com.company.inventory.dto.AccountSecurityDtos.ResetLinkResponse resetLink(Long id, String actingEmail);
+
+    /** Turns off two-step sign-in for someone who lost their phone (and signs them out). */
+    void resetTwoFactor(Long id, String actingEmail);
 
     void delete(Long id, String currentUsernameOrEmail);
 }

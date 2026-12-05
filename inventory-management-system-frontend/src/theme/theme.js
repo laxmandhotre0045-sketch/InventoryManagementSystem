@@ -59,6 +59,8 @@ const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Our password fields have their own show/hide button; hide Edge's built-in one.
+        'input::-ms-reveal, input::-ms-clear': { display: 'none' },
         html: {
           // Prevents mobile/embedded browsers (iOS Safari, some Android WebViews)
           // from auto-inflating font sizes — the usual cause of "fonts look much

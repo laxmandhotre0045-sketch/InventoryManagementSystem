@@ -56,6 +56,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 api + "/auth/login",
                                 api + "/auth/signup",
+                                api + "/auth/login/2fa",
+                                api + "/auth/forgot-password",
+                                api + "/auth/reset-password",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
@@ -75,6 +78,8 @@ public class SecurityConfig {
                                 api + "/auth/me", api + "/dashboard/**", api + "/company",
                                 api + "/notifications/**", api + "/settings/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, api + "/notifications/**").authenticated()
+                        // Each person's own password, two-step sign-in and devices.
+                        .requestMatchers(api + "/auth/security", api + "/auth/security/**").authenticated()
 
                         // ---- Users & roles (owner, or a role with USERS_MANAGE) -----------
                         .requestMatchers(api + "/users/**", api + "/roles/**", api + "/auth/register")

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getMe, login as loginApi, signup as signupApi } from '../api/authApi';
+import { getMe, login as loginApi, loginTwoFactor, signup as signupApi } from '../api/authApi';
 import { setLogoutHandler } from '../api/axiosClient';
 import { legacyPermissions } from './permissions';
 
@@ -86,8 +86,17 @@ export const AuthProvider = ({ children }) => {
     getMe().then(applyProfile).catch(() => {});
   }, [token, applyProfile]);
 
-  const login = useCallback(
-    async (emailInput, password) => applyProfile(await loginApi(emailInput, password)),
+  /**
+   * Step one of sign-in. Returns the profile, or `{ twoFactorRequired, challengeToken }`
+   * when the account needs an authenticator code (then call verifyTwoFactor).
+   */
+  const login = useCallback(async (emailInput, password) => {
+    const data = await loginApi(emailInput, password);
+    if (data.twoFactorRequired) return data;
+    return applyProfile(data);
+  }, [applyProfile]);
+  const verifyTwoFactor = useCallback(
+    async (challengeToken, code) => applyProfile(await loginTwoFactor(challengeToken, code)),
     [applyProfile],
   );
   const signup = useCallback(async (form) => applyProfile(await signupApi(form)), [applyProfile]);
@@ -106,9 +115,12 @@ export const AuthProvider = ({ children }) => {
     () => ({
       token, role, email, username, companyName, roleName, permissions: effective,
       isAuthenticated: !!token, isOwner: role === 'MASTER_ADMIN',
-      can, login, signup, logout, setCompanyName,
+      can, login, verifyTwoFactor, signup, logout, setCompanyName,
+      // Security page: password change / sign-out-everywhere hand back a fresh token.
+      applyProfile,
     }),
-    [token, role, email, username, companyName, roleName, effective, can, login, signup, logout, setCompanyName],
+    [token, role, email, username, companyName, roleName, effective, can, login, verifyTwoFactor, signup, logout,
+      setCompanyName, applyProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

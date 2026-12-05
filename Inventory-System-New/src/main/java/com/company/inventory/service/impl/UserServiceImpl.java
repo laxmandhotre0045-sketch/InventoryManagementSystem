@@ -30,9 +30,12 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final AccessRoleService roleService;
     private final PermissionResolver permissionResolver;
+    private final com.company.inventory.service.AccountSecurityService accountSecurity;
 
     public UserServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                           AccessRoleService roleService, PermissionResolver permissionResolver) {
+                           AccessRoleService roleService, PermissionResolver permissionResolver,
+                           com.company.inventory.service.AccountSecurityService accountSecurity) {
+        this.accountSecurity = accountSecurity;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
@@ -160,10 +163,35 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public void resetPassword(Long id, String newPassword) {
+    public void resetPassword(Long id, String newPassword, String actingEmail) {
         User user = require(id);
-        user.setPassword(passwordEncoder.encode(newPassword));
+        guardOwnerAccount(user, actingEmail);
+        accountSecurity.setPassword(user, newPassword);
         userRepository.save(user);
+    }
+
+    @Override
+    public com.company.inventory.dto.AccountSecurityDtos.ResetLinkResponse resetLink(Long id, String actingEmail) {
+        User user = require(id);
+        guardOwnerAccount(user, actingEmail);
+        if (!user.isEnabled()) {
+            throw new ResourceInUseException("Activate this account before sending a reset link");
+        }
+        return accountSecurity.issueResetToken(user);
+    }
+
+    @Override
+    public void resetTwoFactor(Long id, String actingEmail) {
+        User user = require(id);
+        guardOwnerAccount(user, actingEmail);
+        accountSecurity.clearTwoFactorByAdmin(user);
+    }
+
+    /** Nobody else may take over the owner account through a password or 2FA reset. */
+    private void guardOwnerAccount(User user, String actingEmail) {
+        if (user.getRole() == Role.MASTER_ADMIN && !isSelf(user, actingEmail)) {
+            throw new ResourceInUseException("Only the owner can change the owner's sign-in settings");
+        }
     }
 
     @Override
@@ -228,6 +256,7 @@ public class UserServiceImpl implements UserService {
                 .roleName(permissionResolver.roleName(u))
                 .active(u.isEnabled())
                 .masterAdmin(u.getRole() == Role.MASTER_ADMIN)
+                .twoFactorEnabled(u.isTwoFactorEnabled())
                 .createdAt(u.getCreatedAt())
                 .build();
     }

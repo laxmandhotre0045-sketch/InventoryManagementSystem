@@ -41,6 +41,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
         return path.equals(apiProperties.getPrefix() + "/auth/login")
                 || path.equals(apiProperties.getPrefix() + "/auth/signup")
+                || path.equals(apiProperties.getPrefix() + "/auth/login/2fa")
+                || path.equals(apiProperties.getPrefix() + "/auth/forgot-password")
+                || path.equals(apiProperties.getPrefix() + "/auth/reset-password")
                 || path.startsWith("/swagger-ui")
                 || path.equals("/swagger-ui.html")
                 || path.startsWith("/v3/api-docs")
@@ -64,12 +67,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         final String jwt = authHeader.substring(7);
 
         try {
-            final String email = jwtService.extractUsername(jwt);
+            final io.jsonwebtoken.Claims claims = jwtService.parse(jwt);
+            final String email = claims.getSubject();
 
-            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            // Challenge tokens (two-step sign-in) only prove the password; they are not sessions.
+            if (email != null && claims.get(JwtService.PURPOSE) == null
+                    && SecurityContextHolder.getContext().getAuthentication() == null) {
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-                if (jwtService.isTokenValid(jwt, userDetails.getUsername())) {
+                // Deactivated accounts and tokens from before "sign out everywhere" (or a
+                // password change) are rejected straight away, not at token expiry.
+                boolean current = !(userDetails instanceof AppUserPrincipal p)
+                        || p.getTokenVersion() == JwtService.tokenVersionOf(claims);
+
+                if (userDetails.isEnabled() && current
+                        && email.equals(userDetails.getUsername())) {
                     UsernamePasswordAuthenticationToken authToken =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,

@@ -7,11 +7,11 @@ import {
 import {
   Settings as SettingsIcon, Building2, SlidersHorizontal, Boxes, Bell,
   DatabaseBackup, Users, Save, Plus, Trash2, Download, Upload, ShieldCheck,
-  Pencil, KeyRound, UserX, UserCheck, Crown, UsersRound,
+  Pencil, KeyRound, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy,
 } from 'lucide-react';
 import { getSettings, updateSettings } from '../api/settingsApi';
 import {
-  getUsers, createUser, updateUser, setUserActive, resetUserPassword, deleteUser,
+  getUsers, createUser, updateUser, setUserActive, resetUserPassword, deleteUser, createResetLink, resetUserTwoFactor,
 } from '../api/userApi';
 import {
   getTeamMembers, createTeamMember, updateTeamMember, deleteTeamMember,
@@ -63,6 +63,9 @@ const UsersManager = ({ notify }) => {
   const [pwdRow, setPwdRow] = useState(null);
   const [newPassword, setNewPassword] = useState('');
   const [roles, setRoles] = useState([]);
+  // One-time reset link made for pwdRow: { url, expiresAt }.
+  const [resetLink, setResetLink] = useState(null);
+  const [twoFaRow, setTwoFaRow] = useState(null);
 
   const isSelf = (r) => r.email?.toLowerCase() === myEmail?.toLowerCase();
 
@@ -128,6 +131,24 @@ const UsersManager = ({ notify }) => {
     finally { setSaving(false); }
   };
 
+  const handleMakeLink = async () => {
+    setSaving(true);
+    try {
+      const res = await createResetLink(pwdRow.id);
+      setResetLink({ url: `${window.location.origin}/reset-password?token=${res.token}`, expiresAt: res.expiresAt });
+    } catch (err) { notify(err.response?.data?.message || 'Could not create the link', 'error'); }
+    finally { setSaving(false); }
+  };
+
+  const handleResetTwoFactor = async () => {
+    try {
+      await resetUserTwoFactor(twoFaRow.id);
+      notify(`Two-step sign-in turned off for ${twoFaRow.email}`, 'success');
+      setTwoFaRow(null);
+      load();
+    } catch (err) { notify(err.response?.data?.message || 'Failed to turn off two-step sign-in', 'error'); }
+  };
+
   const handleDelete = async () => {
     try {
       await deleteUser(deleteRow.id);
@@ -165,6 +186,13 @@ const UsersManager = ({ notify }) => {
       ),
     },
     {
+      field: 'twoFactorEnabled', headerName: 'Two-step',
+      render: (r) => (r.twoFactorEnabled
+        ? <Chip size="small" icon={<Smartphone size={12} />} label="On"
+            sx={{ fontWeight: 600, bgcolor: colors.successSoft, color: colors.success, '& .MuiChip-icon': { color: colors.success } }} />
+        : <Typography sx={{ fontSize: '0.8125rem', color: colors.textMuted }}>Off</Typography>),
+    },
+    {
       field: 'active', headerName: 'Status',
       render: (r) => <StatusBadge status={r.active ? 'active' : 'cancelled'} label={r.active ? 'Active' : 'Inactive'} />,
     },
@@ -199,11 +227,18 @@ const UsersManager = ({ notify }) => {
               </Tooltip>
               <Tooltip title={r.masterAdmin ? 'The master admin password can only be changed by its owner' : 'Reset password'}>
                 <span>
-                  <IconButton size="small" disabled={r.masterAdmin && !isSelf(r)} onClick={() => { setPwdRow(r); setNewPassword(''); }}>
+                  <IconButton size="small" disabled={r.masterAdmin && !isSelf(r)} onClick={() => { setPwdRow(r); setNewPassword(''); setResetLink(null); }}>
                     <KeyRound size={16} />
                   </IconButton>
                 </span>
               </Tooltip>
+              {r.twoFactorEnabled && !r.masterAdmin && (
+                <Tooltip title="Turn off two-step sign-in (lost phone)">
+                  <IconButton size="small" onClick={() => setTwoFaRow(r)}>
+                    <ShieldOff size={16} />
+                  </IconButton>
+                </Tooltip>
+              )}
               <Tooltip title={
                 r.masterAdmin ? 'The master admin cannot be deactivated'
                   : isSelf(r) ? 'You cannot deactivate your own account'
@@ -295,8 +330,30 @@ const UsersManager = ({ notify }) => {
       <Dialog open={!!pwdRow} onClose={() => setPwdRow(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Reset Password</DialogTitle>
         <DialogContent>
+          <Box sx={{ p: 1.5, mb: 2, borderRadius: '10px', bgcolor: colors.primarySoft }}>
+            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 650, mb: 0.5 }}>Recommended: send a reset link</Typography>
+            <Typography sx={{ fontSize: '0.78rem', color: colors.textSecondary, mb: 1 }}>
+              {pwdRow?.email} opens the link and chooses their own password. It works once, for 30 minutes.
+            </Typography>
+            {resetLink ? (
+              <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+                <TextField size="small" fullWidth value={resetLink.url} InputProps={{ readOnly: true }}
+                  onFocus={(e) => e.target.select()} inputProps={{ 'aria-label': 'Reset link' }} />
+                <Tooltip title="Copy link">
+                  <IconButton size="small" onClick={() => navigator.clipboard?.writeText(resetLink.url).then(() => notify('Link copied', 'success'))}>
+                    <Copy size={16} />
+                  </IconButton>
+                </Tooltip>
+              </Box>
+            ) : (
+              <Button size="small" variant="outlined" startIcon={<Link2 size={15} />} onClick={handleMakeLink} disabled={saving}>
+                Create reset link
+              </Button>
+            )}
+          </Box>
           <Typography sx={{ fontSize: '0.8125rem', color: colors.textSecondary, mb: 2 }}>
-            Set a new password for <strong>{pwdRow?.email}</strong>. They will need it on their next sign-in.
+            Or set a new password for <strong>{pwdRow?.email}</strong> yourself. They are signed out on all devices
+            and need it on their next sign-in.
           </Typography>
           <TextField
             label="New password" type="password" fullWidth size="small" autoFocus
@@ -316,6 +373,12 @@ const UsersManager = ({ notify }) => {
         open={!!deleteRow} title="Delete Account"
         message={`This permanently removes ${deleteRow?.email || 'this account'}. Their historical records are kept.`}
         onConfirm={handleDelete} onCancel={() => setDeleteRow(null)} confirmText="Delete"
+      />
+
+      <ConfirmDialog
+        open={!!twoFaRow} title="Turn off two-step sign-in"
+        message={`Use this when ${twoFaRow?.email || 'this person'} has lost their phone and has no backup codes. They are signed out everywhere, sign in with their password only, and can turn two-step sign-in on again from their Security page.`}
+        onConfirm={handleResetTwoFactor} onCancel={() => setTwoFaRow(null)} confirmText="Turn off"
       />
     </Box>
   );
@@ -424,6 +487,13 @@ const TeamMembersManager = ({ notify }) => {
           {Number(r.projectCount || 0).toLocaleString()}
         </Box>
       ),
+    },
+    {
+      field: 'twoFactorEnabled', headerName: 'Two-step',
+      render: (r) => (r.twoFactorEnabled
+        ? <Chip size="small" icon={<Smartphone size={12} />} label="On"
+            sx={{ fontWeight: 600, bgcolor: colors.successSoft, color: colors.success, '& .MuiChip-icon': { color: colors.success } }} />
+        : <Typography sx={{ fontSize: '0.8125rem', color: colors.textMuted }}>Off</Typography>),
     },
     {
       field: 'active', headerName: 'Status',

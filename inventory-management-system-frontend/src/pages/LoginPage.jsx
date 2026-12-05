@@ -4,7 +4,7 @@ import {
   Box, Button, Card, TextField, Typography, Alert, CircularProgress, InputAdornment, IconButton, Link,
 } from '@mui/material';
 import {
-  Mail, Lock, Eye, EyeOff, ShieldCheck, KeyRound, UserCheck,
+  Mail, Lock, Eye, EyeOff, ShieldCheck, KeyRound, UserCheck, Smartphone, ArrowLeft,
   Cpu, CircuitBoard, Warehouse, Truck, FolderKanban, ShoppingCart,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
@@ -24,7 +24,7 @@ const modules = [
 ];
 
 const trustPoints = [
-  { icon: ShieldCheck, label: 'Secure Login' },
+  { icon: ShieldCheck, label: 'Two-step Sign-in' },
   { icon: KeyRound, label: 'Role-Based Access' },
   { icon: UserCheck, label: 'Authorized Personnel Only' },
 ];
@@ -46,7 +46,7 @@ const describeLoginError = (err) => {
     return err.response?.data?.message || 'Please enter a valid email address and password.';
   }
   if (status === 429) {
-    return 'Too many sign-in attempts. Please wait a moment and try again.';
+    return err.response?.data?.message || 'Too many sign-in attempts. Please wait a moment and try again.';
   }
   if (!err.response) {
     // No HTTP response at all: server down, DNS/proxy failure, or the request timed out.
@@ -93,7 +93,10 @@ const fieldSx = {
 };
 
 const LoginPage = () => {
-  const { login } = useAuth();
+  const { login, verifyTwoFactor } = useAuth();
+  // Set when the password was right but the account uses two-step sign-in.
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState('');
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -106,7 +109,17 @@ const LoginPage = () => {
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
+      if (challenge) {
+        await verifyTwoFactor(challenge, code.trim());
+        navigate('/modules', { replace: true });
+        return;
+      }
+      const result = await login(email, password);
+      if (result?.twoFactorRequired) {
+        setChallenge(result.challengeToken);
+        setCode('');
+        return;
+      }
       navigate('/modules', { replace: true });
     } catch (err) {
       setError(describeLoginError(err));
@@ -313,15 +326,43 @@ const LoginPage = () => {
             }}
           >
             <Typography sx={{ fontSize: '1.6em', fontWeight: 700, letterSpacing: '-0.025em', mb: '0.15em' }}>
-              Sign in
+              {challenge ? 'Two-step sign-in' : 'Sign in'}
             </Typography>
             <Typography sx={{ fontSize: '0.9em', color: colors.textSecondary, mb: '1.2em', lineHeight: 1.5 }}>
-              Use your company account to continue.
+              {challenge
+                ? 'Open your authenticator app and enter the 6-digit code for this account. Lost your phone? Use one of your backup codes.'
+                : 'Use your company account to continue.'}
             </Typography>
 
             {error && <Alert severity="error" sx={{ mb: '1em', fontSize: '0.82em' }}>{error}</Alert>}
 
-            <Box component="form" onSubmit={handleSubmit}>
+            {challenge && (
+              <Box component="form" onSubmit={handleSubmit}>
+                <Typography sx={{ fontSize: '0.85em', fontWeight: 600, mb: '0.45em' }}>Verification code</Typography>
+                <TextField
+                  fullWidth required autoFocus placeholder="123 456 or backup code" value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  inputProps={{ autoComplete: 'one-time-code', inputMode: 'text', maxLength: 12, 'aria-label': 'Verification code' }}
+                  InputProps={{ startAdornment: <InputAdornment position="start"><Smartphone size="1.05em" color={colors.textMuted} /></InputAdornment> }}
+                  sx={{ mb: '1.3em', ...fieldSx, '& input': { letterSpacing: '0.2em', fontWeight: 600 } }}
+                />
+                <Button
+                  type="submit" variant="contained" fullWidth disabled={loading || code.trim().length < 6}
+                  sx={{ height: 'max(44px, 2.9em)', fontSize: '0.95em', fontWeight: 600, borderRadius: '0.65em' }}
+                >
+                  {loading ? <CircularProgress size="1.3em" color="inherit" /> : 'Verify and sign in'}
+                </Button>
+                <Button
+                  fullWidth startIcon={<ArrowLeft size={16} />}
+                  onClick={() => { setChallenge(null); setCode(''); setError(''); setPassword(''); }}
+                  sx={{ mt: '0.6em', color: colors.textSecondary }}
+                >
+                  Use a different account
+                </Button>
+              </Box>
+            )}
+
+            <Box component="form" onSubmit={handleSubmit} sx={{ display: challenge ? 'none' : 'block' }}>
               <Typography sx={{ fontSize: '0.85em', fontWeight: 600, mb: '0.45em' }}>Company Email</Typography>
               <TextField
                 type="email" fullWidth required placeholder="name@sensovibe.com" value={email}
@@ -330,7 +371,12 @@ const LoginPage = () => {
                 sx={{ mb: '1em', ...fieldSx }}
               />
 
-              <Typography sx={{ fontSize: '0.85em', fontWeight: 600, mb: '0.45em' }}>Password</Typography>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: '0.45em' }}>
+                <Typography sx={{ fontSize: '0.85em', fontWeight: 600 }}>Password</Typography>
+                <Link component={RouterLink} to="/forgot-password" sx={{ fontSize: '0.8em', fontWeight: 600 }}>
+                  Forgot password?
+                </Link>
+              </Box>
               <TextField
                 type={showPassword ? 'text' : 'password'} fullWidth required placeholder="Enter your password" value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -25,6 +25,14 @@ public class AuthResponse {
     private String roleName;
     /** Effective permission names; the UI shows/hides features with these. */
     private java.util.List<String> permissions;
+    /**
+     * Password was right but the account uses two-step sign-in: no token yet. Send
+     * {@link #challengeToken} with the app code to /auth/login/2fa.
+     */
+    private boolean twoFactorRequired;
+    private String challengeToken;
+    /** Two-step sign-in is on for this account (shown on the Security page). */
+    private boolean twoFactorEnabled;
 
     public AuthResponse(String token, String email, String role) {
         this.token = token;

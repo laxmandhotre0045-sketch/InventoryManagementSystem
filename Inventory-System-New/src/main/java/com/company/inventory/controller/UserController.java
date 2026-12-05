@@ -92,9 +92,25 @@ public class UserController {
     @Operation(summary = "Reset a user's password")
     @PutMapping("/{id}/password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@PathVariable Long id,
-                                                           @Valid @RequestBody ResetPasswordRequest request) {
-        userService.resetPassword(id, request.getPassword());
-        return ResponseEntity.ok(ApiResponse.success("Password reset successfully", null));
+                                                           @Valid @RequestBody ResetPasswordRequest request,
+                                                           Authentication authentication) {
+        userService.resetPassword(id, request.getPassword(), nameOf(authentication));
+        return ResponseEntity.ok(ApiResponse.success("Password reset; the user is signed out on all devices", null));
+    }
+
+    @Operation(summary = "Create a one-time password reset link (valid 30 minutes)")
+    @PostMapping("/{id}/reset-link")
+    public ResponseEntity<ApiResponse<com.company.inventory.dto.AccountSecurityDtos.ResetLinkResponse>> resetLink(
+            @PathVariable Long id, Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Reset link created",
+                userService.resetLink(id, nameOf(authentication))));
+    }
+
+    @Operation(summary = "Turn off two-step sign-in for a user who lost their phone")
+    @DeleteMapping("/{id}/two-factor")
+    public ResponseEntity<ApiResponse<Void>> resetTwoFactor(@PathVariable Long id, Authentication authentication) {
+        userService.resetTwoFactor(id, nameOf(authentication));
+        return ResponseEntity.ok(ApiResponse.success("Two-step sign-in turned off for this user", null));
     }
 
     @Operation(summary = "Delete a user")

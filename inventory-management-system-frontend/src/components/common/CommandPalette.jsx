@@ -4,7 +4,7 @@ import { Box, Dialog, Fade, InputBase, CircularProgress, Typography, useMediaQue
 import {
   Search, CornerDownLeft, ArrowUp, ArrowDown, Box as BoxIcon, Clock, CircuitBoard,
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
-  BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin,
+  BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -38,6 +38,7 @@ const PAGES = [
   { path: '/reports', title: 'Reports', icon: BarChart3, keywords: 'analytics charts export', perm: P.REPORTS_VIEW },
   { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', perm: null },
   { path: '/settings', title: 'Settings', icon: Settings, keywords: 'preferences users configuration', perm: SETTINGS_ACCESS },
+  { path: '/account/security', title: 'Security & sign-in', icon: ShieldCheck, keywords: 'password two-step 2fa authenticator devices sign out login history', perm: null },
 ];
 
 const PAGE_BY_PATH = Object.fromEntries(PAGES.map((p) => [p.path, p]));
