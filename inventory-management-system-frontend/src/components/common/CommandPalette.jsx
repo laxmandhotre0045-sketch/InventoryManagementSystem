@@ -5,6 +5,7 @@ import {
   Search, CornerDownLeft, ArrowUp, ArrowDown, Box as BoxIcon, Clock, CircuitBoard,
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
   BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
+  BookOpenCheck, ScrollText,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -32,6 +33,8 @@ const PAGES = [
   { path: '/component-categories', title: 'Categories', icon: LayoutGrid, keywords: 'component categories types values', perm: P.COMPONENTS_VIEW },
   { path: '/storage-3d', title: 'Storage 3D', icon: Warehouse, keywords: 'racks shelves bins drawers storage', perm: P.STORAGE_VIEW },
   { path: '/inventory', title: 'Inventory', icon: Boxes, keywords: 'stock movements in out transactions', perm: P.STOCK_ADJUST },
+  { path: '/stock-ledger', title: 'Stock Ledger', icon: BookOpenCheck, keywords: 'movements history balance adjust count valuation opening closing', perm: P.COMPONENTS_VIEW },
+  { path: '/audit-log', title: 'Audit Log', icon: ScrollText, keywords: 'history who changed deleted activity trail', perm: P.AUDIT_VIEW },
   { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', perm: P.PROJECTS_VIEW },
   { path: '/purchases', title: 'Purchases', icon: ShoppingCart, keywords: 'invoices orders buy', perm: P.PURCHASES_VIEW },
   { path: '/suppliers', title: 'Suppliers', icon: Store, keywords: 'vendors distributors', perm: P.SUPPLIERS_VIEW },

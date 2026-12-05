@@ -29,6 +29,8 @@ const SignupPage = lazy(() => import('../pages/SignupPage'));
 const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
 const SecurityPage = lazy(() => import('../pages/SecurityPage'));
+const StockLedgerPage = lazy(() => import('../pages/StockLedgerPage'));
+const AuditLogPage = lazy(() => import('../pages/AuditLogPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -156,6 +158,15 @@ const AppRoutes = () => {
         <Route
           path="inventory"
           element={<RoleRoute perm={P.STOCK_ADJUST}><Suspense fallback={<PageFallback />}><InventoryPage /></Suspense></RoleRoute>}
+        />
+        {/* Stock ledger: every movement with running balance; adjusting needs STOCK_ADJUST (checked inside). */}
+        <Route
+          path="stock-ledger"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><StockLedgerPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="audit-log"
+          element={<RoleRoute perm={P.AUDIT_VIEW}><Suspense fallback={<PageFallback />}><AuditLogPage /></Suspense></RoleRoute>}
         />
         <Route
           path="purchases"

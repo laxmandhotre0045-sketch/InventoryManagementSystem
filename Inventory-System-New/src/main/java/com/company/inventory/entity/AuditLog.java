@@ -46,6 +46,17 @@ public class AuditLog extends TenantScoped {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    /** What changed, as JSON: [{"field":"quantity","from":"5","to":"3"}, ...]. */
+    @Column(columnDefinition = "TEXT")
+    private String changes;
+
+    /** Readable name of the record at the time ("Relay SPDT 12V (C0012)"). */
+    @Column(name = "entity_label", length = 200)
+    private String entityLabel;
+
+    @Column(length = 64)
+    private String ip;
+
     @PrePersist
     public void prePersist() {
         if (timestamp == null) {
