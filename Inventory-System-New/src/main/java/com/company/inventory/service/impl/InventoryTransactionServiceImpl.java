@@ -7,6 +7,8 @@ import com.company.inventory.dto.response.PagedResponse;
 import com.company.inventory.entity.ComponentItem;
 import com.company.inventory.entity.InventoryTransaction;
 import com.company.inventory.entity.TransactionType;
+import com.company.inventory.entity.Warehouse;
+import com.company.inventory.service.WarehouseService;
 import com.company.inventory.exception.InsufficientStockException;
 import com.company.inventory.exception.ResourceNotFoundException;
 import com.company.inventory.mapper.InventoryTransactionMapper;
@@ -30,10 +32,13 @@ public class InventoryTransactionServiceImpl implements InventoryTransactionServ
     private final InventoryTransactionRepository transactionRepository;
     private final ComponentRepository componentRepository;
     private final InventoryTransactionMapper transactionMapper;
+    private final WarehouseService warehouseService;
 
     public InventoryTransactionServiceImpl(InventoryTransactionRepository transactionRepository,
                                           ComponentRepository componentRepository,
-                                          InventoryTransactionMapper transactionMapper) {
+                                          InventoryTransactionMapper transactionMapper,
+                                          WarehouseService warehouseService) {
+        this.warehouseService = warehouseService;
         this.transactionRepository = transactionRepository;
         this.componentRepository = componentRepository;
         this.transactionMapper = transactionMapper;
@@ -44,14 +49,18 @@ public class InventoryTransactionServiceImpl implements InventoryTransactionServ
         ComponentItem component = componentRepository.findById(request.getComponentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + request.getComponentId()));
 
+        Warehouse location = warehouseService.resolve(request.getWarehouseId());
+
         // Increase component quantity
         component.receiveStock(request.getQuantity());
         componentRepository.save(component);
+        warehouseService.shift(location, component, request.getQuantity());
 
         // Record transaction
         InventoryTransaction transaction = InventoryTransaction.builder()
                 .component(component)
                 .transactionType(TransactionType.STOCK_IN)
+                .warehouseId(location.getId())
                 .quantity(request.getQuantity())
                 .remarks(request.getRemarks())
                 .createdBy(username)
@@ -66,21 +75,26 @@ public class InventoryTransactionServiceImpl implements InventoryTransactionServ
         ComponentItem component = componentRepository.findById(request.getComponentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + request.getComponentId()));
 
-        // Validate sufficient stock
-        if (component.getQuantity() < request.getQuantity()) {
+        Warehouse location = warehouseService.resolve(request.getWarehouseId());
+
+        // Validate sufficient stock at that location
+        int here = warehouseService.available(location, component);
+        if (here < request.getQuantity()) {
             throw new InsufficientStockException(
-                    String.format("Insufficient stock available. Current: %d, Requested: %d",
-                            component.getQuantity(), request.getQuantity()));
+                    String.format("Insufficient stock at %s. Available: %d, Requested: %d",
+                            location.getName(), Math.max(here, 0), request.getQuantity()));
         }
 
         // Decrease component quantity
         component.setQuantity(component.getQuantity() - request.getQuantity());
         componentRepository.save(component);
+        warehouseService.shift(location, component, -request.getQuantity());
 
         // Record transaction
         InventoryTransaction transaction = InventoryTransaction.builder()
                 .component(component)
                 .transactionType(TransactionType.STOCK_OUT)
+                .warehouseId(location.getId())
                 .quantity(request.getQuantity())
                 .remarks(request.getRemarks())
                 .createdBy(username)

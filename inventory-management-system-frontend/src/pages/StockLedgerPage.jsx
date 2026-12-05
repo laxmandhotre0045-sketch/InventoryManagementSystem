@@ -13,6 +13,7 @@ import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
 import { getComponents } from '../api/componentApi';
 import { adjustStock, getMovements, getStockReasons, getStockSummary } from '../api/ledgerApi';
+import { getLocations, getPartLocations } from '../api/warehouseApi';
 import { formatCurrency } from '../utils/currency';
 import { colors } from '../theme/tokens';
 
@@ -31,7 +32,7 @@ const REASON_COLORS = {
   OPENING: 'default', PURCHASE: 'success', PURCHASE_RESTORED: 'success', PROJECT_PURCHASE: 'success',
   MANUAL_IN: 'success', PURCHASE_REMOVED: 'warning', PROJECT_ISSUE: 'info', PICK: 'info', USED: 'info',
   MANUAL_OUT: 'info', EDIT: 'warning', ADJUST_COUNT: 'warning', ADJUST_DAMAGED: 'error', ADJUST_LOST: 'error',
-  ADJUST_FOUND: 'success', ADJUST_EXPIRED: 'error', ADJUST_OTHER: 'warning',
+  ADJUST_FOUND: 'success', ADJUST_EXPIRED: 'error', ADJUST_OTHER: 'warning', TRANSFER_IN: 'secondary', TRANSFER_OUT: 'secondary',
 };
 
 const errorText = (err, fallback) => {
@@ -61,8 +62,10 @@ const Filters = ({ children }) => (
 // ---------------------------------------------------------------------------------------
 // Adjust stock dialog
 // ---------------------------------------------------------------------------------------
-const AdjustDialog = ({ open, onClose, components, reasons, initial, onDone }) => {
+const AdjustDialog = ({ open, onClose, components, reasons, locations, initial, onDone }) => {
   const [component, setComponent] = useState(null);
+  const [locationId, setLocationId] = useState('');
+  const [partStock, setPartStock] = useState([]);
   const [mode, setMode] = useState('SET');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('ADJUST_COUNT');
@@ -78,9 +81,22 @@ const AdjustDialog = ({ open, onClose, components, reasons, initial, onDone }) =
     setReason('ADJUST_COUNT');
     setNote('');
     setError('');
+    setLocationId('');
   }, [open, initial]);
 
-  const current = component?.quantity ?? 0;
+  // Stock of the chosen part at each location.
+  useEffect(() => {
+    if (!open || !component || locations.length < 2) return undefined;
+    let live = true;
+    getPartLocations(component.id).then((p) => { if (live) setPartStock(p); }).catch(() => {});
+    return () => { live = false; };
+  }, [open, component, locations.length]);
+
+  const multi = locations.length > 1;
+  const defaultLocation = locations.find((l) => l.isDefault);
+  const chosenId = locationId || defaultLocation?.id;
+  const atLocation = partStock.find((p) => p.warehouseId === chosenId && p.warehouseId != null);
+  const current = multi && component ? (atLocation?.quantity ?? 0) : (component?.quantity ?? 0);
   const q = quantity === '' ? null : Number(quantity);
   const after = q == null || Number.isNaN(q) ? null : mode === 'SET' ? q : current + q;
   const change = after == null ? null : after - current;
@@ -90,7 +106,8 @@ const AdjustDialog = ({ open, onClose, components, reasons, initial, onDone }) =
     setBusy(true);
     setError('');
     try {
-      const res = await adjustStock({ componentId: component.id, mode, quantity: q, reason, note });
+      const res = await adjustStock({ componentId: component.id, mode, quantity: q, reason, note,
+        ...(locationId ? { warehouseId: Number(locationId) } : {}) });
       onDone(res);
     } catch (err) {
       setError(errorText(err, 'Could not adjust the stock'));
@@ -118,6 +135,16 @@ const AdjustDialog = ({ open, onClose, components, reasons, initial, onDone }) =
             </li>
           )}
         />
+        {multi && (
+          <TextField select label="Location" value={chosenId || ''} onChange={(e) => setLocationId(e.target.value)}>
+            {locations.map((l) => (
+              <MenuItem key={l.id} value={l.id}>
+                {l.name}{l.isDefault ? ' (default)' : ''}
+                {component && partStock.length > 0 && ` — ${partStock.find((p) => p.warehouseId === l.id)?.quantity ?? 0} here`}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
           <ToggleButtonGroup exclusive size="small" value={mode} onChange={(_, v) => v && setMode(v)}>
             <ToggleButton value="SET">I counted</ToggleButton>
@@ -130,7 +157,7 @@ const AdjustDialog = ({ open, onClose, components, reasons, initial, onDone }) =
         </Box>
         {component && (
           <Box sx={{ display: 'flex', gap: 3, p: 1.5, borderRadius: '10px', bgcolor: colors.canvas, flexWrap: 'wrap' }}>
-            <Box><Typography sx={{ fontSize: 12, color: colors.textMuted }}>On record</Typography><Typography sx={{ fontWeight: 700 }}>{current}</Typography></Box>
+            <Box><Typography sx={{ fontSize: 12, color: colors.textMuted }}>{multi ? 'On record here' : 'On record'}</Typography><Typography sx={{ fontWeight: 700 }}>{current}</Typography></Box>
             <Box><Typography sx={{ fontSize: 12, color: colors.textMuted }}>After</Typography><Typography sx={{ fontWeight: 700 }}>{after ?? '—'}</Typography></Box>
             <Box>
               <Typography sx={{ fontSize: 12, color: colors.textMuted }}>Change</Typography>
@@ -172,6 +199,8 @@ const StockLedgerPage = () => {
   const [direction, setDirection] = useState('');
   const [reason, setReason] = useState('');
   const componentId = params.get('componentId') ? Number(params.get('componentId')) : null;
+  const warehouseId = params.get('warehouseId') ? Number(params.get('warehouseId')) : null;
+  const [locations, setLocations] = useState([]);
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
   const [movements, setMovements] = useState(null);
@@ -182,6 +211,7 @@ const StockLedgerPage = () => {
 
   useEffect(() => {
     getStockReasons().then(setReasons).catch(() => {});
+    getLocations().then(setLocations).catch(() => {});
     getComponents({ page: 0, size: 2000, sortBy: 'componentName', sortDir: 'asc' })
       .then((res) => setComponents(res?.data?.content || res?.content || []))
       .catch(() => {});
@@ -191,11 +221,11 @@ const StockLedgerPage = () => {
 
   const loadMovements = useCallback(() => {
     setError('');
-    getMovements({ componentId: componentId || undefined, from, to, q: q || undefined, direction: direction || undefined,
-      reason: reason || undefined, page, size })
+    getMovements({ componentId: componentId || undefined, warehouseId: warehouseId || undefined, from, to, q: q || undefined,
+      direction: direction || undefined, reason: reason || undefined, page, size })
       .then(setMovements)
       .catch((err) => setError(errorText(err, 'Could not load the ledger')));
-  }, [componentId, from, to, q, direction, reason, page, size]);
+  }, [componentId, warehouseId, from, to, q, direction, reason, page, size]);
 
   const loadSummary = useCallback(() => {
     setError('');
@@ -216,12 +246,20 @@ const StockLedgerPage = () => {
     setPage(0);
   };
 
+  const pickLocation = (id) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('warehouseId', id); else next.delete('warehouseId');
+    setParams(next, { replace: true });
+    setPage(0);
+  };
+  const multiLocation = locations.length > 1;
+
   const exportMovements = async () => {
-    const all = await getMovements({ componentId: componentId || undefined, from, to, q: q || undefined,
+    const all = await getMovements({ componentId: componentId || undefined, warehouseId: warehouseId || undefined, from, to, q: q || undefined,
       direction: direction || undefined, reason: reason || undefined, page: 0, size: 500 });
     downloadCsv(`stock-ledger-${from}-to-${to}.csv`, [
-      ['Date', 'Item code', 'Part', 'Reason', 'In', 'Out', 'Balance after', 'Unit cost', 'Value', 'By', 'Remarks'],
-      ...all.items.map((m) => [new Date(m.at).toLocaleString(), m.itemCode, m.componentName, m.reasonLabel,
+      ['Date', 'Item code', 'Part', 'Location', 'Reason', 'In', 'Out', 'Balance after', 'Unit cost', 'Value', 'By', 'Remarks'],
+      ...all.items.map((m) => [new Date(m.at).toLocaleString(), m.itemCode, m.componentName, m.warehouseName || '', m.reasonLabel,
         m.direction === 'IN' ? m.quantity : '', m.direction === 'OUT' ? m.quantity : '', m.balanceAfter,
         m.unitCost ?? '', m.value ?? '', m.by, m.remarks]),
     ]);
@@ -280,6 +318,12 @@ const StockLedgerPage = () => {
                   renderInput={(p) => <TextField {...p} label="Part" placeholder="All parts" />}
                   sx={{ width: 280 }}
                 />
+                {multiLocation && (
+                  <TextField select size="small" label="Location" value={warehouseId || ''} onChange={(e) => pickLocation(e.target.value)} sx={{ width: 180 }}>
+                    <MenuItem value="">All locations</MenuItem>
+                    {locations.map((l) => <MenuItem key={l.id} value={l.id}>{l.name}{l.active ? '' : ' (off)'}</MenuItem>)}
+                  </TextField>
+                )}
                 {dateFilters}
                 <TextField select size="small" label="Direction" value={direction} onChange={(e) => { setDirection(e.target.value); setPage(0); }} sx={{ width: 130 }}>
                   <MenuItem value="">In &amp; out</MenuItem>
@@ -289,6 +333,7 @@ const StockLedgerPage = () => {
                 <TextField select size="small" label="Reason" value={reason} onChange={(e) => { setReason(e.target.value); setPage(0); }} sx={{ width: 200 }}>
                   <MenuItem value="">Any reason</MenuItem>
                   <MenuItem value="ADJUSTMENTS">All adjustments</MenuItem>
+                  {multiLocation && <MenuItem value="TRANSFERS">All transfers</MenuItem>}
                   {reasons.map((r) => <MenuItem key={r.code} value={r.code}>{r.label}</MenuItem>)}
                 </TextField>
                 <TextField size="small" placeholder="Search remarks, person…" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }}
@@ -317,6 +362,7 @@ const StockLedgerPage = () => {
                       <TableRow>
                         <TableCell>When</TableCell>
                         <TableCell>Part</TableCell>
+                        {multiLocation && <TableCell>Location</TableCell>}
                         <TableCell>Reason</TableCell>
                         <TableCell align="right">In</TableCell>
                         <TableCell align="right">Out</TableCell>
@@ -328,7 +374,7 @@ const StockLedgerPage = () => {
                     </TableHead>
                     <TableBody>
                       {movements.items.length === 0 && (
-                        <TableRow><TableCell colSpan={9} sx={{ py: 5, textAlign: 'center', color: colors.textSecondary }}>
+                        <TableRow><TableCell colSpan={multiLocation ? 10 : 9} sx={{ py: 5, textAlign: 'center', color: colors.textSecondary }}>
                           No stock movements match these filters.
                         </TableCell></TableRow>
                       )}
@@ -342,6 +388,7 @@ const StockLedgerPage = () => {
                             </Box>
                             <Typography sx={{ fontSize: 12, color: colors.textMuted }}>{m.itemCode}</Typography>
                           </TableCell>
+                          {multiLocation && <TableCell sx={{ fontSize: 13, whiteSpace: 'nowrap' }}>{m.warehouseName || '—'}</TableCell>}
                           <TableCell><Chip size="small" variant="outlined" color={REASON_COLORS[m.reason] || 'default'} label={m.reasonLabel} /></TableCell>
                           <TableCell align="right" sx={{ color: colors.success, fontWeight: 650 }}>
                             {m.direction === 'IN' && <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}><ArrowDownLeft size={13} />{m.quantity}</Box>}
@@ -437,6 +484,7 @@ const StockLedgerPage = () => {
 
       <AdjustDialog
         open={adjustOpen} onClose={() => setAdjustOpen(false)} components={components} reasons={reasons} initial={selected}
+        locations={locations.filter((l) => l.active)}
         onDone={(res) => {
           setAdjustOpen(false);
           setToast(`Stock adjusted: ${res.before} → ${res.after}`);

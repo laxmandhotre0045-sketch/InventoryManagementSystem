@@ -19,7 +19,8 @@ public final class StockLedgerDtos {
     public record Movement(Long id, LocalDateTime at, Long componentId, String componentName, String itemCode,
                            String unit, String direction, int quantity, int balanceAfter, String reason,
                            String reasonLabel, boolean adjustment, String remarks, String by,
-                           String referenceType, Long referenceId, BigDecimal unitCost, BigDecimal value) {
+                           String referenceType, Long referenceId, BigDecimal unitCost, BigDecimal value,
+                           Long warehouseId, String warehouseName) {
     }
 
     public record MovementPage(List<Movement> items, long total, int page, int size) {
@@ -46,7 +47,8 @@ public final class StockLedgerDtos {
                                 @NotBlank String mode,
                                 @NotNull Integer quantity,
                                 @NotBlank String reason,
-                                @Size(max = 500) String note) {
+                                @Size(max = 500) String note,
+                                Long warehouseId) {
     }
 
     public record AdjustResult(Long componentId, int before, int after, int change, Movement movement) {

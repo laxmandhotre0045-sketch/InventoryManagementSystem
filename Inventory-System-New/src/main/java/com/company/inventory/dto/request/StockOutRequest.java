@@ -21,4 +21,7 @@ public class StockOutRequest {
     @Schema(description = "Remarks for stock out", example = "Used in project XYZ")
     @Size(max = 500, message = "Remarks must be at most 500 characters")
     private String remarks;
+
+    @Schema(description = "Location; empty = the default location", example = "1")
+    private Long warehouseId;
 }

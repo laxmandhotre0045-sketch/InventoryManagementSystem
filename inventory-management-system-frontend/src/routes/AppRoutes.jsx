@@ -31,6 +31,7 @@ const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
 const SecurityPage = lazy(() => import('../pages/SecurityPage'));
 const StockLedgerPage = lazy(() => import('../pages/StockLedgerPage'));
 const AuditLogPage = lazy(() => import('../pages/AuditLogPage'));
+const LocationsPage = lazy(() => import('../pages/LocationsPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -163,6 +164,10 @@ const AppRoutes = () => {
         <Route
           path="stock-ledger"
           element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><StockLedgerPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="locations"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><LocationsPage /></Suspense></RoleRoute>}
         />
         <Route
           path="audit-log"

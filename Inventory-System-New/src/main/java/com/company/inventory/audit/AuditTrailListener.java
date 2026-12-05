@@ -69,6 +69,7 @@ public class AuditTrailListener implements PostInsertEventListener, PostUpdateEv
 
     private static final Map<String, String> TYPE_CODES = Map.ofEntries(
             Map.entry("ComponentItem", "COMPONENT"),
+            Map.entry("Warehouse", "LOCATION"),
             Map.entry("ComponentCategory", "CATEGORY"),
             Map.entry("AccessRole", "ROLE"),
             Map.entry("AppSetting", "SETTING"));
