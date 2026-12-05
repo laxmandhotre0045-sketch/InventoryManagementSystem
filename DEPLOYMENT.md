@@ -288,6 +288,25 @@ Persistent data lives in Docker volumes: `mysql_data` (database) and `backend_up
   that only that invoice added are archived, not deleted, and a restore puts everything back.
   **No database change** — the bin copy is kept in the existing, previously unused `audit_logs`
   table (action `PURCHASE_BIN`), compressed.
+- **Inventory report (29 Oct):** Reports → Inventory Report is one timeline of everything that
+  happened — stock in/out, purchases recorded, deleted (listing every component on the invoice)
+  and restored, components added/deleted/restored — with who did it. Deleting a purchase or a
+  component also raises a bell notification. **No database change** — deletions and restores are
+  read from / written to the same `audit_logs` table; notifications use the existing `SYSTEM` type.
+- **Archived components and sessions (29 Oct):** stock received for a deleted (archived)
+  component — re-entering a deleted invoice, adding an invoice line or a manual stock-in — now
+  makes it active again, so it can no longer vanish from the Components page while a purchase
+  shows it in stock. Search also covers specifications (supplier part code, package, HSN), and
+  a search that matches deleted components says so. The sign-in now renews itself while the app
+  is in use (`POST /api/v1/auth/refresh`); only `JWT_EXPIRATION_MS` of inactivity signs out.
+  **No database change.** The 34 components left archived by the SO289050 and T-1861/26-27
+  re-entries were restored once through the app's Restore action (status only).
+- **Used components (3 Nov):** Projects → **Used components** (folder above the project list)
+  and a **Used components** tab in every project. Recording a part as *Used*, *Broken / damaged*
+  or *Other* takes it out of stock (`POST /api/v1/used-components`; viewers can read the list).
+  **No database change:** project uses are the existing `project_component_usage` rows, the
+  reason is a tag at the start of `remarks` (`[BROKEN] note`); uses with no project are stock-outs
+  whose remarks start `Used [REASON]`.
 - **Optional one-time data step:** components in the *Modules* category are really equipment.
   For each one, open it (Components page → click the name) → **Move to Equipment**. It shows a
   preview first, creates one equipment record per unit and archives the component (it is

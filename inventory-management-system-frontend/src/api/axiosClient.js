@@ -23,7 +23,47 @@ const axiosClient = axios.create({
 let logoutHandler = null;
 export const setLogoutHandler = (handler) => { logoutHandler = handler; };
 
+/*
+ * Session renewal. A sign-in token lasts a fixed time (an hour by default), which used to
+ * log people out in the middle of their work. Once half of it has passed, any request or
+ * click/keypress swaps it for a fresh one, so a session ends only after that long with
+ * nobody using the app.
+ */
+let tokenHandler = null;
+export const setTokenHandler = (handler) => { tokenHandler = handler; };
+let renewing = null;
+
+const tokenTimes = (token) => {
+  try {
+    const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return p.iat && p.exp ? { issued: p.iat * 1000, expires: p.exp * 1000 } : null;
+  } catch {
+    return null;
+  }
+};
+
+export const renewSessionIfDue = () => {
+  const token = localStorage.getItem('token');
+  if (!token || renewing) return;
+  const t = tokenTimes(token);
+  const now = Date.now();
+  if (!t || now >= t.expires || now < t.issued + (t.expires - t.issued) / 2) return;
+  // Plain axios, not axiosClient: a failed renewal must not trigger the logout handler —
+  // the current token keeps working until it expires.
+  renewing = axios.post(`${baseURL}/auth/refresh`, null, { headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => {
+      // Signed out, or signed in again, while this was in flight: leave that alone.
+      if (r.data?.token && localStorage.getItem('token') === token) {
+        localStorage.setItem('token', r.data.token);
+        if (tokenHandler) tokenHandler(r.data);
+      }
+    })
+    .catch(() => {})
+    .finally(() => { renewing = null; });
+};
+
 axiosClient.interceptors.request.use((config) => {
+  if (!config.url?.startsWith('/auth/')) renewSessionIfDue();
   const token = localStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;

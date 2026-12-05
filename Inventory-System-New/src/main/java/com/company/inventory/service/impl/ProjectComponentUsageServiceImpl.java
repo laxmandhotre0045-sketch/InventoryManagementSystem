@@ -5,6 +5,8 @@ import com.company.inventory.dto.response.PagedResponse;
 import com.company.inventory.dto.response.ProjectUsageResponse;
 import com.company.inventory.dto.response.ProjectUsageSummaryResponse;
 import com.company.inventory.entity.ComponentItem;
+import com.company.inventory.entity.ComponentStatus;
+import com.company.inventory.service.UsageReason;
 import com.company.inventory.entity.InventoryTransaction;
 import com.company.inventory.entity.Project;
 import com.company.inventory.entity.ProjectComponentUsage;
@@ -55,25 +57,19 @@ public class ProjectComponentUsageServiceImpl implements ProjectComponentUsageSe
         if (request.getQuantityUsed() == null || request.getQuantityUsed() <= 0) {
             throw new IllegalArgumentException("Quantity used must be greater than 0");
         }
+        UsageReason reason = UsageReason.of(request.getReason());
+        requireNoteForOther(reason, request.getRemarks());
 
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + request.getProjectId()));
 
-        ComponentItem component = componentRepository.findById(request.getComponentId())
-                .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + request.getComponentId()));
-
-        if (component.getQuantity() < request.getQuantityUsed()) {
-            throw new InsufficientStockException("Insufficient stock available");
-        }
-
-        component.setQuantity(component.getQuantity() - request.getQuantityUsed());
-        componentRepository.save(component);
+        ComponentItem component = takeFromStock(request.getComponentId(), request.getQuantityUsed());
 
         InventoryTransaction transaction = InventoryTransaction.builder()
                 .component(component)
                 .transactionType(TransactionType.STOCK_OUT)
                 .quantity(request.getQuantityUsed())
-                .remarks("Project usage: " + request.getRemarks())
+                .remarks("Project usage: " + project.getProjectName() + " " + reason.encode(request.getRemarks()))
                 .createdBy(username)
                 .build();
         transactionRepository.save(transaction);
@@ -81,6 +77,30 @@ public class ProjectComponentUsageServiceImpl implements ProjectComponentUsageSe
         ProjectComponentUsage usage = usageMapper.toEntity(request, project, component, username);
         ProjectComponentUsage savedUsage = usageRepository.save(usage);
         return usageMapper.toResponse(savedUsage);
+    }
+
+    /** Takes used units out of the inventory, refusing a deleted part or more than is in stock. */
+    public ComponentItem takeFromStock(Long componentId, int qty) {
+        ComponentItem component = componentRepository.findById(componentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + componentId));
+        if (component.getStatus() == ComponentStatus.ARCHIVED) {
+            throw new IllegalArgumentException(component.getComponentName()
+                    + " is deleted (archived) — restore it from Components before recording it as used");
+        }
+        int inStock = component.getQuantity() != null ? component.getQuantity() : 0;
+        if (inStock < qty) {
+            throw new InsufficientStockException("Only " + inStock + " of " + component.getComponentName()
+                    + " in stock — cannot record " + qty + " as used");
+        }
+        component.setQuantity(inStock - qty);
+        componentRepository.save(component);
+        return component;
+    }
+
+    static void requireNoteForOther(UsageReason reason, String note) {
+        if (reason == UsageReason.OTHER && (note == null || note.isBlank())) {
+            throw new IllegalArgumentException("Write what the other reason is in the note");
+        }
     }
 
     @Override

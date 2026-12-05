@@ -18,7 +18,7 @@ public class InventoryTransactionMapper {
         response.setComponentName(entity.getComponent().getComponentName());
         response.setTransactionType(entity.getTransactionType());
         response.setQuantity(entity.getQuantity());
-        response.setRemarks(entity.getRemarks());
+        response.setRemarks(com.company.inventory.service.impl.InventoryActivityService.usageDetail(entity.getRemarks()));
         response.setTransactionDate(entity.getTransactionDate());
         response.setCreatedBy(entity.getCreatedBy());
         response.setCreatedAt(entity.getCreatedAt());

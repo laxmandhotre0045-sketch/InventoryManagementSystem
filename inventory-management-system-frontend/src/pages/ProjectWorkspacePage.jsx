@@ -10,8 +10,8 @@ import {
   PackagePlus, Plus, Receipt, ScanLine, Search, ShoppingCart, Trash2, Wallet,
 } from 'lucide-react';
 import {
-  addProjectComponent, getProjectById, getProjectFolder, getProjectPurchases, getProjects, getProjectUsagesByProject,
-  recordProjectUsage, releaseProjectEntry, transferProjectComponent,
+  addProjectComponent, getProjectById, getProjectFolder, getProjectPurchases, getProjects,
+  releaseProjectEntry, transferProjectComponent,
 } from '../api/projectApi';
 import { getComponents } from '../api/componentApi';
 import { getComponentCategories } from '../api/componentCategoryApi';
@@ -23,6 +23,8 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import ComponentFormDialog from '../components/components/ComponentFormDialog';
 import InvoiceUploadDialog from '../components/purchases/InvoiceUploadDialog';
 import PurchaseDetailsDrawer from '../components/purchases/PurchaseDetailsDrawer';
+import UseComponentDialog from '../components/projects/UseComponentDialog';
+import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 import { formatCurrency } from '../utils/currency';
@@ -230,69 +232,6 @@ const AddComponentDialog = ({ open, onClose, project, onAdded, notify }) => {
   );
 };
 
-// ================================================================== record usage
-
-const UsageDialog = ({ open, onClose, project, row, onDone }) => {
-  const [qty, setQty] = useState('');
-  const [date, setDate] = useState('');
-  const [remarks, setRemarks] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (open) { setQty(''); setDate(''); setRemarks(''); setError(''); }
-  }, [open]);
-
-  const q = Number(qty);
-  const ok = row && Number.isInteger(q) && q >= 1 && q <= row.inStock && remarks.trim();
-
-  const save = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await recordProjectUsage({
-        projectId: project.id, componentId: row.componentId, quantityUsed: q,
-        usageDate: date || null, remarks: remarks.trim(),
-      });
-      onDone(`${q} × ${row.componentName} used in ${project.projectName} — stock reduced`);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not record the usage.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!row) return null;
-  return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Record usage</DialogTitle>
-      <DialogContent>
-        <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>{row.componentName}</Typography>
-        <Typography sx={{ fontSize: '0.8rem', color: colors.textSecondary, mb: 2 }}>
-          {row.remaining} left in this project · {row.inStock} in stock overall
-        </Typography>
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        <TextField label="Quantity used" type="number" fullWidth required value={qty}
-          onChange={(e) => setQty(e.target.value)} inputProps={{ min: 1, max: row.inStock }}
-          error={q > row.inStock}
-          helperText={q > row.inStock ? `Only ${row.inStock} in stock`
-            : q > row.remaining ? `More than the ${row.remaining} kept for this project — the rest comes from general stock` : ' '} />
-        <TextField label="Date" type="date" fullWidth InputLabelProps={{ shrink: true }} value={date}
-          onChange={(e) => setDate(e.target.value)} sx={{ mt: 1 }} helperText="Leave empty for today" />
-        <TextField label="Remarks" fullWidth required value={remarks} onChange={(e) => setRemarks(e.target.value)}
-          sx={{ mt: 1 }} placeholder="e.g. assembled 10 boards" />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={!ok || busy}
-          startIcon={busy ? <CircularProgress size={14} color="inherit" /> : <PackageMinus size={15} />}>
-          Record usage
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-};
-
 // ================================================================== move to another project
 
 const TransferDialog = ({ open, onClose, project, row, onDone }) => {
@@ -387,13 +326,14 @@ const ProjectWorkspacePage = () => {
   const [tab, setTab] = useState('components');
   const [addOpen, setAddOpen] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
-  const [usageRow, setUsageRow] = useState(null);
+  // { component } for a row's "Record used", {} for the header button (pick any component).
+  const [useTarget, setUseTarget] = useState(null);
+  const [usedRefresh, setUsedRefresh] = useState(0);
   const [transferRow, setTransferRow] = useState(null);
   const [entriesRow, setEntriesRow] = useState(null);
   const [releaseEntry, setReleaseEntry] = useState(null);
   const [purchases, setPurchases] = useState(null);
   const [purchaseRow, setPurchaseRow] = useState(null);
-  const [usage, setUsage] = useState(null);
   const [allComponents, setAllComponents] = useState([]);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
   const notify = (message, severity = 'success') => setSnack({ open: true, message, severity });
@@ -418,16 +358,11 @@ const ProjectWorkspacePage = () => {
   const loadPurchases = useCallback(() => {
     getProjectPurchases(projectId).then((r) => setPurchases(r.data || [])).catch(() => setPurchases([]));
   }, [projectId]);
-  const loadUsage = useCallback(() => {
-    getProjectUsagesByProject(projectId, { page: 0, size: 100, sortBy: 'usageDate', sortDir: 'desc' })
-      .then((r) => setUsage(r.data?.content || [])).catch(() => setUsage([]));
-  }, [projectId]);
   useEffect(() => {
     if (tab === 'invoices' && purchases === null) loadPurchases();
-    if (tab === 'usage' && usage === null) loadUsage();
-  }, [tab, purchases, usage, loadPurchases, loadUsage]);
+  }, [tab, purchases, loadPurchases]);
 
-  const refreshAll = () => { loadFolder(); setPurchases(null); setUsage(null); };
+  const refreshAll = () => { loadFolder(); setPurchases(null); setUsedRefresh((k) => k + 1); };
 
   const openInvoice = () => {
     // The dialog matches invoice lines against existing components by name.
@@ -520,6 +455,9 @@ const ProjectWorkspacePage = () => {
                 <Button variant="outlined" startIcon={<ScanLine size={16} />} onClick={openInvoice}>
                   Scan / upload invoice
                 </Button>
+                <Button variant="outlined" startIcon={<PackageMinus size={16} />} onClick={() => setUseTarget({})}>
+                  Record used component
+                </Button>
                 <Button variant="contained" startIcon={<PackagePlus size={16} />} onClick={() => setAddOpen(true)}>
                   Add component
                 </Button>
@@ -566,7 +504,7 @@ const ProjectWorkspacePage = () => {
           <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: `1px solid ${colors.border}` }}>
             <Tab value="components" label={`Components (${folder.componentCount})`} icon={<FolderKanban size={16} />} iconPosition="start" />
             {writeAccess && <Tab value="invoices" label="Invoices" icon={<Receipt size={16} />} iconPosition="start" />}
-            {writeAccess && <Tab value="usage" label="Usage history" icon={<History size={16} />} iconPosition="start" />}
+            <Tab value="used" label={`Used components (${folder.unitsUsed.toLocaleString()})`} icon={<PackageMinus size={16} />} iconPosition="start" />
           </Tabs>
 
           {tab === 'components' && (
@@ -594,9 +532,9 @@ const ProjectWorkspacePage = () => {
                 renderActions={(r) => (
                   <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
                     {writeAccess && (
-                      <Tooltip title="Record usage">
+                      <Tooltip title={r.inStock > 0 ? 'Record used / broken — reduces stock' : 'None in stock'}>
                         <span>
-                          <IconButton size="small" sx={{ color: colors.primary }} disabled={r.inStock < 1} onClick={() => setUsageRow(r)}>
+                          <IconButton size="small" sx={{ color: colors.primary }} disabled={r.inStock < 1} onClick={() => setUseTarget({ component: r })}>
                             <PackageMinus size={16} />
                           </IconButton>
                         </span>
@@ -647,20 +585,9 @@ const ProjectWorkspacePage = () => {
             )
           )}
 
-          {tab === 'usage' && (
-            usage === null ? <CircularProgress size={22} /> : usage.length === 0 ? (
-              <Alert severity="info">Nothing used in this project yet. Use the <b>Record usage</b> button on a component.</Alert>
-            ) : (
-              <DataTable
-                rowKey="id" rows={usage} minWidth={600}
-                columns={[
-                  { field: 'usageDate', headerName: 'Date', render: (u) => dateLabel(u.usageDate) },
-                  { field: 'componentName', headerName: 'Component', render: (u) => <b>{u.componentName}</b> },
-                  { field: 'quantityUsed', headerName: 'Qty', align: 'right' },
-                  { field: 'remarks', headerName: 'Remarks' },
-                ]}
-              />
-            )
+          {tab === 'used' && (
+            <UsedComponentsPanel projectId={Number(projectId)} writeAccess={writeAccess} refreshKey={usedRefresh}
+              onRecord={() => setUseTarget({})} />
           )}
         </>
       )}
@@ -669,8 +596,9 @@ const ProjectWorkspacePage = () => {
         <>
           <AddComponentDialog open={addOpen} onClose={() => setAddOpen(false)} project={project} notify={notify}
             onAdded={(data, message) => { setAddOpen(false); setFolder(data); setKeyword(''); notify(message); }} />
-          <UsageDialog open={!!usageRow} onClose={() => setUsageRow(null)} project={project} row={usageRow}
-            onDone={(message) => { setUsageRow(null); notify(message); refreshAll(); }} />
+          <UseComponentDialog open={!!useTarget} onClose={() => setUseTarget(null)} project={project}
+            component={useTarget?.component || null}
+            onDone={(message) => { setUseTarget(null); notify(message); refreshAll(); }} />
           <TransferDialog open={!!transferRow} onClose={() => setTransferRow(null)} project={project} row={transferRow}
             onDone={(data, message) => { setTransferRow(null); setFolder(data); setKeyword(''); notify(message); }} />
           <InvoiceUploadDialog

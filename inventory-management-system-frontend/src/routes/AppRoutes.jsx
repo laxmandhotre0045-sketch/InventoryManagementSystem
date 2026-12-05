@@ -17,9 +17,11 @@ const ComponentCategoriesPage = lazy(() => import('../pages/ComponentCategoriesP
 const InventoryPage = lazy(() => import('../pages/InventoryPage'));
 const ProjectsPage = lazy(() => import('../pages/ProjectsPage'));
 const ProjectWorkspacePage = lazy(() => import('../pages/ProjectWorkspacePage'));
+const UsedComponentsPage = lazy(() => import('../pages/UsedComponentsPage'));
 const PurchasesPage = lazy(() => import('../pages/PurchasesPage'));
 const SuppliersPage = lazy(() => import('../pages/SuppliersPage'));
 const ReportsPage = lazy(() => import('../pages/ReportsPage'));
+const InventoryReportPage = lazy(() => import('../pages/InventoryReportPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const Storage3DPage = lazy(() => import('../pages/Storage3DPage'));
@@ -144,6 +146,10 @@ const AppRoutes = () => {
           element={<RoleRoute perm={P.PROJECTS_VIEW}><Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense></RoleRoute>}
         />
         <Route
+          path="projects/used"
+          element={<RoleRoute perm={P.PROJECTS_VIEW}><Suspense fallback={<PageFallback />}><UsedComponentsPage /></Suspense></RoleRoute>}
+        />
+        <Route
           path="projects/:projectId"
           element={<RoleRoute perm={P.PROJECTS_VIEW}><Suspense fallback={<PageFallback />}><ProjectWorkspacePage /></Suspense></RoleRoute>}
         />
@@ -162,6 +168,10 @@ const AppRoutes = () => {
         <Route
           path="reports"
           element={<RoleRoute perm={P.REPORTS_VIEW}><Suspense fallback={<PageFallback />}><ReportsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="reports/inventory"
+          element={<RoleRoute perm={P.REPORTS_VIEW}><Suspense fallback={<PageFallback />}><InventoryReportPage /></Suspense></RoleRoute>}
         />
         <Route
           path="notifications"

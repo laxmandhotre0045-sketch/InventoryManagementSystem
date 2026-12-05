@@ -30,6 +30,12 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(ApiResponse.failure(ex.getMessage(), null), HttpStatus.NOT_FOUND);
     }
 
+    /** 409 with every short line in `data`, so the client can show them all at once. */
+    @ExceptionHandler(PickShortageException.class)
+    public ResponseEntity<ApiResponse<Object>> handlePickShortage(PickShortageException ex) {
+        return new ResponseEntity<>(ApiResponse.failure(ex.getMessage(), ex.getShortages()), HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(InsufficientStockException.class)
     public ResponseEntity<ApiResponse<Object>> handleInsufficientStock(InsufficientStockException ex) {
         return new ResponseEntity<>(ApiResponse.failure(ex.getMessage(), null), HttpStatus.BAD_REQUEST);

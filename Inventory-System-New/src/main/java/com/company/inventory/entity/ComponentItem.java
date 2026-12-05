@@ -165,6 +165,23 @@ public class ComponentItem extends TenantScoped {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    /**
+     * Adds received stock. A component that was deleted (archived) comes back to the list
+     * when stock arrives for it: re-entering a deleted invoice reuses its components by
+     * name, and adding stock to a part nobody can see or search made it vanish from the
+     * Components page while the purchase still showed it in stock.
+     *
+     * @return true when the component was archived and is active again
+     */
+    public boolean receiveStock(int qty) {
+        quantity = (quantity != null ? quantity : 0) + qty;
+        if (status == ComponentStatus.ARCHIVED) {
+            status = ComponentStatus.ACTIVE;
+            return true;
+        }
+        return false;
+    }
+
     @PrePersist
     public void prePersist() {
         createdAt = LocalDateTime.now();

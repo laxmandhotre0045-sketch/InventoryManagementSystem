@@ -4,7 +4,7 @@ import {
   Pagination, Snackbar, Alert, CircularProgress,
 } from '@mui/material';
 import {
-  Bell, AlertTriangle, XCircle, CircuitBoard, Cpu, ShoppingCart, Boxes, Info, CheckCheck,
+  Bell, AlertTriangle, XCircle, CircuitBoard, Cpu, ShoppingCart, Boxes, Info, CheckCheck, Trash2,
 } from 'lucide-react';
 import {
   getNotifications, markNotificationRead, markAllNotificationsRead,
@@ -101,7 +101,8 @@ const NotificationsPage = () => {
           </Box>
         ) : (
           items.map((n, i) => {
-            const Icon = typeIcon[n.type] || Info;
+            // "Purchase deleted" / "Component deleted" arrive as SYSTEM notifications.
+            const Icon = (n.type === 'SYSTEM' && / deleted$/.test(n.title) ? Trash2 : typeIcon[n.type]) || Info;
             const fg = severityColor[n.severity] || colors.info;
             const bg = severitySoft[n.severity] || colors.infoSoft;
             return (

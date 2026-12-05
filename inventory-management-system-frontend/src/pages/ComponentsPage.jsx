@@ -63,6 +63,7 @@ const ComponentsPage = () => {
   const [moveRow, setMoveRow] = useState(null);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
   const [categories, setCategories] = useState([]);
+  const [archivedHits, setArchivedHits] = useState(0);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -85,6 +86,15 @@ const ComponentsPage = () => {
       const res = await getComponents(params);
       setRows(res.data?.content || []);
       setTotal(res.data?.totalElements || 0);
+      // Deleted (archived) components are left out of the list, so a search that only
+      // hits one of them used to look like the part did not exist at all. Count them so
+      // the page can say so.
+      let hidden = 0;
+      if (params.keyword && !status) {
+        const arch = await getComponents({ ...params, page: 0, size: 100, status: 'ARCHIVED', stockStatus: '' });
+        hidden = (arch.data?.content || []).filter((r) => !r.searchMatch).length;
+      }
+      setArchivedHits(hidden);
       const ls = await getLowStockComponents();
       setLowStock(ls.data || []);
     } catch (err) {
@@ -361,6 +371,14 @@ const ComponentsPage = () => {
         <Alert severity="info" sx={{ mb: 2 }}>
           Nothing is named exactly “{debouncedKeyword.trim()}” — showing the closest components.
           Hover the label under a name to see what differs.
+        </Alert>
+      )}
+
+      {archivedHits > 0 && !status && debouncedKeyword.trim() && (
+        <Alert severity="warning" sx={{ mb: 2 }}
+          action={<Button color="inherit" size="small" onClick={() => { setStatus('ARCHIVED'); setStockStatus(''); setPage(0); }}>Show them</Button>}>
+          {archivedHits === 1 ? '1 deleted (archived) component also matches' : `${archivedHits} deleted (archived) components also match`}
+          {' '}“{debouncedKeyword.trim()}”. Deleted components are hidden from this list; the Restore button on a row brings one back.
         </Alert>
       )}
 

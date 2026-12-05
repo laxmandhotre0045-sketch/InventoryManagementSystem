@@ -80,6 +80,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, api + "/notifications/**").authenticated()
                         // Each person's own password, two-step sign-in and devices.
                         .requestMatchers(api + "/auth/security", api + "/auth/security/**").authenticated()
+                        // Renewing your own session: anyone signed in.
+                        .requestMatchers(HttpMethod.POST, api + "/auth/refresh").authenticated()
 
                         // ---- Users & roles (owner, or a role with USERS_MANAGE) -----------
                         .requestMatchers(api + "/users/**", api + "/roles/**", api + "/auth/register")
@@ -107,6 +109,10 @@ public class SecurityConfig {
                         .requestMatchers(api + "/equipment/**").hasAuthority(perm(Permission.EQUIPMENT_EDIT))
 
                         // ---- Storage 3D ---------------------------------------------------
+                        // Confirming a pick takes parts out of stock: same right as stock-out.
+                        .requestMatchers(HttpMethod.POST, api + "/storage-picks").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/storage-picks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
+                        .requestMatchers(api + "/storage-picks/**").denyAll()
                         .requestMatchers(HttpMethod.GET, api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
                         .requestMatchers(api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_EDIT))
 
@@ -116,6 +122,13 @@ public class SecurityConfig {
                                 .hasAuthority(perm(Permission.PROJECTS_VIEW))
                         .requestMatchers(api + "/projects/**", api + "/project-usage/**")
                                 .hasAuthority(perm(Permission.PROJECTS_EDIT))
+
+                        // ---- Used components (recording takes parts out of stock) ---------
+                        .requestMatchers(HttpMethod.GET, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_EDIT))
+
+                        // ---- Reports ------------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/reports/**").hasAuthority(perm(Permission.REPORTS_VIEW))
 
                         // ---- Purchases & suppliers ----------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/purchases/**").hasAuthority(perm(Permission.PURCHASES_VIEW))

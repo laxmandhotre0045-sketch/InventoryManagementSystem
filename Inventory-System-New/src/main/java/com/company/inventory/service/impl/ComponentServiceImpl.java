@@ -40,6 +40,7 @@ public class ComponentServiceImpl implements ComponentService {
     private final com.company.inventory.service.ItemCodeGenerator itemCodeGenerator;
     private final ComponentCategoryService categoryService;
     private final ProjectStockService projectStockService;
+    private final InventoryActivityService activityService;
 
     public ComponentServiceImpl(ComponentRepository componentRepository, ComponentMapper componentMapper,
                                 InventoryTransactionRepository transactionRepository,
@@ -47,8 +48,10 @@ public class ComponentServiceImpl implements ComponentService {
                                 ProjectComponentUsageRepository projectComponentUsageRepository,
                                 com.company.inventory.service.ItemCodeGenerator itemCodeGenerator,
                                 ComponentCategoryService categoryService,
-                                ProjectStockService projectStockService) {
+                                ProjectStockService projectStockService,
+                                InventoryActivityService activityService) {
         this.projectStockService = projectStockService;
+        this.activityService = activityService;
         this.componentRepository = componentRepository;
         this.componentMapper = componentMapper;
         this.transactionRepository = transactionRepository;
@@ -96,16 +99,24 @@ public class ComponentServiceImpl implements ComponentService {
     public void deleteComponent(Long id) {
         ComponentItem existing = componentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + id));
+        boolean wasArchived = existing.getStatus() == ComponentStatus.ARCHIVED;
         existing.setStatus(ComponentStatus.ARCHIVED);
         componentRepository.save(existing);
+        if (!wasArchived) {
+            activityService.componentDeleted(existing);
+        }
     }
 
     @Override
     public void restoreComponent(Long id) {
         ComponentItem existing = componentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + id));
+        boolean wasArchived = existing.getStatus() == ComponentStatus.ARCHIVED;
         existing.setStatus(ComponentStatus.ACTIVE);
         componentRepository.save(existing);
+        if (wasArchived) {
+            activityService.componentRestored(existing);
+        }
     }
 
     @Override
@@ -408,7 +419,18 @@ public class ComponentServiceImpl implements ComponentService {
                     // Separators are ignored on both sides, so "lm358", "16mhz" and "nulink"
                     // find "LM 358 DIP-8", "16 Mhz" and "Nu-Link".
                     String compact = "%" + word.replaceAll("[-_]", "") + "%";
+                    // Specifications too: the supplier part code, package and HSN read off
+                    // an invoice live there, and are what people type from a bag label.
+                    jakarta.persistence.criteria.Subquery<Long> specHit = query.subquery(Long.class);
+                    jakarta.persistence.criteria.Root<com.company.inventory.entity.ItemSpecification> sp =
+                            specHit.from(com.company.inventory.entity.ItemSpecification.class);
+                    specHit.select(sp.get("id")).where(
+                            cb.equal(sp.get("itemType"), com.company.inventory.entity.ItemSpecification.COMPONENT),
+                            cb.equal(sp.get("itemId"), root.get("id")),
+                            cb.or(cb.like(cb.lower(sp.get("specValue")), pattern),
+                                    cb.like(withoutSeparators(cb, sp.get("specValue")), compact)));
                     predicates.add(cb.or(
+                            cb.exists(specHit),
                             cb.like(withoutSeparators(cb, root.get("componentName")), compact),
                             cb.like(withoutSeparators(cb, root.get("value")), compact),
                             cb.like(withoutSeparators(cb, root.get("type")), compact),

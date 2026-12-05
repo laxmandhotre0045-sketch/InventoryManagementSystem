@@ -206,6 +206,21 @@ public class AuthController {
         return ResponseEntity.ok(describe(current(authentication), null));
     }
 
+    /**
+     * A fresh token for someone still signed in. The app calls this while it is being used,
+     * so a session lasts as long as people keep working instead of ending a fixed hour after
+     * sign-in. The role is read again from the account, and a suspended account is refused.
+     * The new token keeps the account's token version, so "sign out everywhere" still applies.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(Authentication auth) {
+        User user = auth == null ? null : userRepository.findByEmail(auth.getName()).orElse(null);
+        if (user == null || !user.isEnabled()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return ResponseEntity.ok(tokenFor(user));
+    }
+
     @GetMapping("/security")
     public ResponseEntity<SecurityOverview> securityOverview(Authentication authentication) {
         return ResponseEntity.ok(security.overview(current(authentication)));
