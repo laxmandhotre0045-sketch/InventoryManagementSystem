@@ -32,7 +32,10 @@ axiosClient.interceptors.request.use((config) => {
 axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && logoutHandler) logoutHandler();
+    // A 401 from the sign-in steps means "wrong password/code", not "session expired".
+    const url = error.config?.url || '';
+    const signInStep = /\/auth\/(login|signup|forgot-password|reset-password)/.test(url);
+    if (error.response?.status === 401 && logoutHandler && !signInStep) logoutHandler();
     return Promise.reject(error);
   }
 );

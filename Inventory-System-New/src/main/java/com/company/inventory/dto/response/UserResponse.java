@@ -22,5 +22,7 @@ public class UserResponse {
     private boolean active;
     /** True for the single system-owner account, which no one else may modify. */
     private boolean masterAdmin;
+    /** Two-step sign-in is on for this account. */
+    private boolean twoFactorEnabled;
     private LocalDateTime createdAt;
 }

@@ -12,3 +12,7 @@ export const setUserActive = (id, active) =>
 export const resetUserPassword = (id, password) =>
   axiosClient.put(`/users/${id}/password`, { password }).then((r) => r.data);
 export const deleteUser = (id) => axiosClient.delete(`/users/${id}`).then((r) => r.data);
+/** One-time reset link token for a user (30 minutes): { token, expiresAt }. */
+export const createResetLink = (id) => axiosClient.post(`/users/${id}/reset-link`).then((r) => r.data.data);
+/** Turns off two-step sign-in for someone who lost their phone. */
+export const resetUserTwoFactor = (id) => axiosClient.delete(`/users/${id}/two-factor`).then((r) => r.data);

@@ -24,6 +24,9 @@ const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 const Storage3DPage = lazy(() => import('../pages/Storage3DPage'));
 const SignupPage = lazy(() => import('../pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
+const SecurityPage = lazy(() => import('../pages/SecurityPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -68,6 +71,20 @@ const AppRoutes = () => {
         }
       />
 
+      {/* Public: forgotten password, and the one-time reset link (works signed in or out). */}
+      <Route
+        path="/forgot-password"
+        element={
+          isAuthenticated
+            ? <Navigate to="/account/security" replace />
+            : <Suspense fallback={<PageFallback />}><ForgotPasswordPage /></Suspense>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={<Suspense fallback={<PageFallback />}><ResetPasswordPage /></Suspense>}
+      />
+
       {/* Public: phone invoice capture (reached by scanning the desktop QR). No auth. */}
       <Route
         path="/m/capture"
@@ -93,6 +110,11 @@ const AppRoutes = () => {
         }
       >
         <Route index element={<Navigate to="/modules" replace />} />
+        {/* Everyone's own password, two-step sign-in, devices and sign-in history. */}
+        <Route
+          path="account/security"
+          element={<Suspense fallback={<PageFallback />}><SecurityPage /></Suspense>}
+        />
         <Route
           path="dashboard"
           element={<Suspense fallback={<PageFallback />}><DashboardPage /></Suspense>}

@@ -4,7 +4,7 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -232,6 +232,10 @@ const Navbar = ({
               Settings
             </MenuItem>
           )}
+          <MenuItem onClick={() => { setAnchorEl(null); navigate('/account/security'); }}>
+            <ListItemIcon><ShieldCheck size={18} /></ListItemIcon>
+            Security &amp; sign-in
+          </MenuItem>
           <MenuItem onClick={() => { setAnchorEl(null); onShowShortcuts?.(); }}>
             <ListItemIcon><Keyboard size={18} /></ListItemIcon>
             Keyboard shortcuts
