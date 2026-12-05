@@ -30,6 +30,7 @@ public class CompanyProvisioner {
     private final SettingsInitializer settingsInitializer;
     private final ComponentCategoryRepository categoryRepository;
     private final AccessRoleService roleService;
+    private final WarehouseDirectory warehouses;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "company-provisioner");
         t.setDaemon(true);
@@ -37,7 +38,8 @@ public class CompanyProvisioner {
     });
 
     public CompanyProvisioner(SettingsInitializer settingsInitializer, ComponentCategoryRepository categoryRepository,
-                              AccessRoleService roleService) {
+                              AccessRoleService roleService, WarehouseDirectory warehouses) {
+        this.warehouses = warehouses;
         this.roleService = roleService;
         this.settingsInitializer = settingsInitializer;
         this.categoryRepository = categoryRepository;
@@ -53,6 +55,7 @@ public class CompanyProvisioner {
             worker.submit(() -> TenantContext.runAs(companyId, () -> {
                 settingsInitializer.seed(initial);
                 roleService.ensureSystemRoles();
+                warehouses.defaultId(companyId);
                 if (categoryRepository.count() == 0) {
                     for (String name : ComponentCategoryMigrationRunner.STARTER_CATEGORIES) {
                         categoryRepository.save(ComponentCategory.builder().name(name).build());

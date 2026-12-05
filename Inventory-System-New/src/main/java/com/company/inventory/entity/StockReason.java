@@ -20,6 +20,8 @@ public enum StockReason {
     USED("Used / consumed", false),
     MANUAL_IN("Stock in", false),
     MANUAL_OUT("Stock out", false),
+    TRANSFER_IN("Transfer in", false),
+    TRANSFER_OUT("Transfer out", false),
     EDIT("Quantity edited", true),
     ADJUST_COUNT("Stock count correction", true),
     ADJUST_DAMAGED("Damaged", true),

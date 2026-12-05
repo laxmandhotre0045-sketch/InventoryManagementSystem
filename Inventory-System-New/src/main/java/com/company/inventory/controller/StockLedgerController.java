@@ -43,6 +43,7 @@ public class StockLedgerController {
     @Operation(summary = "Stock movements, newest first, with the balance after each")
     @GetMapping
     public ResponseEntity<MovementPage> movements(@RequestParam(required = false) Long componentId,
+                                                  @RequestParam(required = false) Long warehouseId,
                                                   @RequestParam(required = false) String from,
                                                   @RequestParam(required = false) String to,
                                                   @RequestParam(required = false) String direction,
@@ -50,7 +51,7 @@ public class StockLedgerController {
                                                   @RequestParam(required = false) String q,
                                                   @RequestParam(defaultValue = "0") int page,
                                                   @RequestParam(defaultValue = "50") int size) {
-        return ResponseEntity.ok(ledger.movements(componentId, start(from), end(to), direction, reason, q, page, size));
+        return ResponseEntity.ok(ledger.movements(componentId, warehouseId, start(from), end(to), direction, reason, q, page, size));
     }
 
     @Operation(summary = "Opening, in, out, adjustments and closing per item for a period")

@@ -109,8 +109,11 @@ class ArchivedComponentStockTest {
 
     @Test
     void manualStockInBringsAnArchivedComponentBack() {
+        com.company.inventory.service.WarehouseService locations = mock(com.company.inventory.service.WarehouseService.class);
+        org.mockito.Mockito.when(locations.resolve(org.mockito.ArgumentMatchers.any())).thenReturn(
+                com.company.inventory.entity.Warehouse.builder().id(1L).name("Main store").isDefault(true).active(true).build());
         InventoryTransactionServiceImpl stock = new InventoryTransactionServiceImpl(transactionRepo, componentRepo,
-                mock(InventoryTransactionMapper.class));
+                mock(InventoryTransactionMapper.class), locations);
         StockInRequest req = new StockInRequest();
         req.setComponentId(495L);
         req.setQuantity(10);

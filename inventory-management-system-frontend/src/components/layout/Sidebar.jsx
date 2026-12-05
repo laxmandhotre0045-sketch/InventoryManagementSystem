@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
-  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText,
+  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText, MapPinned,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -23,6 +23,7 @@ const menuItems = [
   { label: 'Categories', path: '/component-categories', icon: LayoutGrid, perm: P.COMPONENTS_VIEW },
   { label: 'Storage 3D', path: '/storage-3d', icon: Warehouse, perm: P.STORAGE_VIEW },
   { label: 'Inventory', path: '/inventory', icon: Boxes, perm: P.STOCK_ADJUST },
+  { label: 'Locations', path: '/locations', icon: MapPinned, perm: P.COMPONENTS_VIEW },
   { label: 'Stock Ledger', path: '/stock-ledger', icon: BookOpenCheck, perm: P.COMPONENTS_VIEW },
   { label: 'Projects', path: '/projects', icon: FolderKanban, perm: P.PROJECTS_VIEW },
   { label: 'Purchases', path: '/purchases', icon: ShoppingCart, perm: P.PURCHASES_VIEW },

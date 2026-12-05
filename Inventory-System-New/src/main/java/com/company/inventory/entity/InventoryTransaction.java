@@ -69,6 +69,10 @@ public class InventoryTransaction extends TenantScoped {
     @Column(name = "unit_cost", precision = 15, scale = 2)
     private java.math.BigDecimal unitCost;
 
+    /** Location the stock moved at (F11). Filled with the company's default location when left empty. */
+    @Column(name = "warehouse_id")
+    private Long warehouseId;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -81,6 +85,9 @@ public class InventoryTransaction extends TenantScoped {
         }
         if (reason == null) {
             reason = StockReason.infer(transactionType, remarks).name();
+        }
+        if (warehouseId == null) {
+            warehouseId = com.company.inventory.service.WarehouseDirectory.defaultForCurrentCompany();
         }
         if (unitCost == null && component != null) {
             unitCost = component.getUnitPrice();
