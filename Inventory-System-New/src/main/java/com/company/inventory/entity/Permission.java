@@ -28,6 +28,7 @@ public enum Permission {
     SUPPLIERS_EDIT("Suppliers", "Edit", "Add and edit suppliers"),
     REPORTS_VIEW("Reports", "View", "Open the reports"),
     LIBRARY_ACCESS("Book library", "Full access", "Use the book management module"),
+    AUDIT_VIEW("Audit log", "View", "See who created, changed or deleted what, and when"),
     SETTINGS_MANAGE("Settings", "Manage", "Change company settings and team members"),
     USERS_MANAGE("Users & roles", "Manage", "Invite users, assign roles and create custom roles");
 

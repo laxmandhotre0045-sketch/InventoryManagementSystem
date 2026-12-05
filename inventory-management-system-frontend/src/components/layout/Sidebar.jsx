@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
-  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse,
+  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -23,10 +23,12 @@ const menuItems = [
   { label: 'Categories', path: '/component-categories', icon: LayoutGrid, perm: P.COMPONENTS_VIEW },
   { label: 'Storage 3D', path: '/storage-3d', icon: Warehouse, perm: P.STORAGE_VIEW },
   { label: 'Inventory', path: '/inventory', icon: Boxes, perm: P.STOCK_ADJUST },
+  { label: 'Stock Ledger', path: '/stock-ledger', icon: BookOpenCheck, perm: P.COMPONENTS_VIEW },
   { label: 'Projects', path: '/projects', icon: FolderKanban, perm: P.PROJECTS_VIEW },
   { label: 'Purchases', path: '/purchases', icon: ShoppingCart, perm: P.PURCHASES_VIEW },
   { label: 'Suppliers', path: '/suppliers', icon: Store, perm: P.SUPPLIERS_VIEW },
   { label: 'Reports', path: '/reports', icon: BarChart3, perm: P.REPORTS_VIEW },
+  { label: 'Audit Log', path: '/audit-log', icon: ScrollText, perm: P.AUDIT_VIEW },
   { label: 'Settings', path: '/settings', icon: Settings, perm: SETTINGS_ACCESS },
 ];
 

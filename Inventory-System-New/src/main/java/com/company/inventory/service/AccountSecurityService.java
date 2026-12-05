@@ -1,10 +1,11 @@
 package com.company.inventory.service;
 
+import com.company.inventory.util.DbTime;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -84,7 +85,7 @@ public class AccountSecurityService {
                     truncate(email == null ? "" : email, 120), success, event,
                     request == null ? null : clientIp(request),
                     ua == null ? null : truncate(ua, 255),
-                    Timestamp.valueOf(LocalDateTime.now()));
+                    java.sql.Timestamp.valueOf(LocalDateTime.now()));
         } catch (RuntimeException e) {
             // History must never block a sign-in.
             log.warn("Could not record sign-in event: {}", e.getMessage());
@@ -95,7 +96,7 @@ public class AccountSecurityService {
         List<SignInEvent> events = jdbc.query(
                 "SELECT created_at, success, event, ip, user_agent FROM login_events WHERE user_id = ? "
                         + "ORDER BY created_at DESC LIMIT 15",
-                (rs, i) -> new SignInEvent(rs.getTimestamp(1).toLocalDateTime(), rs.getBoolean(2),
+                (rs, i) -> new SignInEvent(DbTime.read(rs, 1), rs.getBoolean(2),
                         rs.getString(3), rs.getString(4), device(rs.getString(5))),
                 user.getId());
         return new SecurityOverview(user.isTwoFactorEnabled(), backupCodes(user).size(),
@@ -139,9 +140,9 @@ public class AccountSecurityService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expires = now.plusMinutes(RESET_TTL_MINUTES);
         jdbc.update("UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
-                Timestamp.valueOf(now), user.getId());
+                DbTime.args(now, user.getId()));
         jdbc.update("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, created_at) VALUES (?,?,?,?)",
-                user.getId(), sha256(token), Timestamp.valueOf(expires), Timestamp.valueOf(now));
+                DbTime.args(user.getId(), sha256(token), expires, now));
         return new ResetLinkResponse(token, expires);
     }
 
@@ -194,7 +195,7 @@ public class AccountSecurityService {
         LocalDateTime now = LocalDateTime.now();
         List<Long> ids = jdbc.queryForList(
                 "SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
-                Long.class, sha256(token), Timestamp.valueOf(now));
+                Long.class, DbTime.args(sha256(token), now));
         if (ids.isEmpty()) {
             throw new IllegalArgumentException("This reset link is invalid or has expired. Ask for a new one.");
         }
@@ -204,7 +205,7 @@ public class AccountSecurityService {
             throw new IllegalArgumentException("This account has been deactivated. Contact your administrator.");
         }
         jdbc.update("UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
-                Timestamp.valueOf(now), user.getId());
+                DbTime.args(now, user.getId()));
         setPassword(user, newPassword);
         return userRepository.save(user);
     }

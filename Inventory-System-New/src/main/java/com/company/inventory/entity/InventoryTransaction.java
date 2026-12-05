@@ -54,6 +54,21 @@ public class InventoryTransaction extends TenantScoped {
     @Column(length = 120)
     private String createdBy;
 
+    /** Why the stock moved ({@link StockReason} name); inferred from remarks when not set. */
+    @Column(length = 40)
+    private String reason;
+
+    /** The document behind the movement, e.g. PROJECT 12 or PURCHASE 40 (optional). */
+    @Column(name = "reference_type", length = 40)
+    private String referenceType;
+
+    @Column(name = "reference_id")
+    private Long referenceId;
+
+    /** Unit price of the part when it moved, so the ledger can show the value of each movement. */
+    @Column(name = "unit_cost", precision = 15, scale = 2)
+    private java.math.BigDecimal unitCost;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -63,6 +78,12 @@ public class InventoryTransaction extends TenantScoped {
         updatedAt = createdAt;
         if (transactionDate == null) {
             transactionDate = LocalDate.now();
+        }
+        if (reason == null) {
+            reason = StockReason.infer(transactionType, remarks).name();
+        }
+        if (unitCost == null && component != null) {
+            unitCost = component.getUnitPrice();
         }
     }
 

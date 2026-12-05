@@ -94,6 +94,15 @@ public class SecurityConfig {
                         .requestMatchers(api + "/team-members/**")
                                 .hasAnyAuthority(perm(Permission.PROJECTS_EDIT), perm(Permission.SETTINGS_MANAGE))
 
+                        // ---- Stock ledger: anyone who sees components may read it ----------
+                        .requestMatchers(HttpMethod.POST, api + "/stock-ledger/adjust").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/stock-ledger/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/stock-ledger/**").denyAll()
+
+                        // ---- Audit log ----------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/audit-logs/**").hasAuthority(perm(Permission.AUDIT_VIEW))
+                        .requestMatchers(api + "/audit-logs/**").denyAll()
+
                         // ---- Stock movements (before /components so it wins) --------------
                         .requestMatchers(api + "/inventory/**", api + "/voice/**").hasAuthority(perm(Permission.STOCK_ADJUST))
 
