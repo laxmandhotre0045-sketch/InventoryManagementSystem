@@ -29,6 +29,7 @@ public class ComponentMapper {
                 .unit(request.getUnit())
                 .location(request.getLocation())
                 .rackNo(request.getRackNo())
+                .barcode(trimToNull(request.getBarcode()))
                 .shelfNo(request.getShelfNo())
                 .binNo(request.getBinNo())
                 .type(trimToNull(request.getType()))
@@ -64,6 +65,7 @@ public class ComponentMapper {
         response.setUnit(item.getUnit());
         response.setLocation(item.getLocation());
         response.setRackNo(item.getRackNo());
+        response.setBarcode(item.getBarcode());
         response.setShelfNo(item.getShelfNo());
         response.setBinNo(item.getBinNo());
         response.setType(item.getType());
@@ -101,6 +103,10 @@ public class ComponentMapper {
         item.setUnit(request.getUnit());
         item.setLocation(request.getLocation());
         item.setRackNo(request.getRackNo());
+        // Only when sent: screens that predate the field must not wipe it. "" clears it.
+        if (request.getBarcode() != null) {
+            item.setBarcode(trimToNull(request.getBarcode()));
+        }
         item.setShelfNo(request.getShelfNo());
         item.setBinNo(request.getBinNo());
         // Overwritten only when the client sends a non-blank value, so an API caller that

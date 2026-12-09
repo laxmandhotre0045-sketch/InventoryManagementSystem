@@ -4,7 +4,8 @@ import {
   Divider, Drawer, IconButton, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRightLeft, CircuitBoard, FolderInput, FolderOpen, History, MapPin, Pencil, X } from 'lucide-react';
+import { ArrowRightLeft, CircuitBoard, FolderInput, FolderOpen, History, MapPin, Pencil, Printer, X } from 'lucide-react';
+import { printPartLabels } from '../../utils/printPartLabels';
 import { moveComponentToEquipment } from '../../api/componentApi';
 import { getComponentHistory } from '../../api/inventoryApi';
 import SpecificationsEditor from '../common/SpecificationsEditor';
@@ -209,6 +210,16 @@ const ComponentDetailsDrawer = ({ component, open, onClose, canEdit, onEdit, onR
                   <MapPin size={13} /> Show in 3D
                 </Box>
               )}
+            </Fact>
+            <Fact label="Barcode">
+              <Box component="span" sx={{ fontFamily: c.barcode ? 'ui-monospace, Consolas, monospace' : undefined }}>
+                {c.barcode || 'Item code only'}
+              </Box>
+              <Box component="button" type="button" onClick={() => printPartLabels([c]).catch(() => {})}
+                sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, p: 0, border: 0, bgcolor: 'transparent',
+                  color: colors.primary, fontWeight: 600, fontSize: '0.75rem', cursor: 'pointer' }}>
+                <Printer size={13} /> Print label
+              </Box>
             </Fact>
             <Fact label="Added">{dateLabel(c.createdAt)}</Fact>
             <Fact label="Updated">{dateLabel(c.updatedAt)}</Fact>

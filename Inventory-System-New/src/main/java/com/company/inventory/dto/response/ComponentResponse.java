@@ -67,6 +67,9 @@ public class ComponentResponse {
     @Schema(description = "Rack number where the component is physically stored", example = "A12")
     private String rackNo;
 
+    /** Manufacturer / supplier barcode, if recorded. */
+    private String barcode;
+
     @Schema(description = "Shelf on the rack, 1 = bottom shelf", example = "2")
     private Integer shelfNo;
 

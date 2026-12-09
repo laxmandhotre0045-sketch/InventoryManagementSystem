@@ -122,6 +122,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, api + "/storage-picks").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.GET, api + "/storage-picks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
                         .requestMatchers(api + "/storage-picks/**").denyAll()
+                        // Scanning (F17)
+                        .requestMatchers(HttpMethod.GET, api + "/scan", api + "/scan/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/scan/assign").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        .requestMatchers(api + "/scan", api + "/scan/**").denyAll()
                         // Locations (F11): everyone who sees parts sees where they are; moving stock
                         // between them is a stock adjustment; creating/editing them is storage setup.
                         .requestMatchers(HttpMethod.POST, api + "/warehouses/transfers").hasAuthority(perm(Permission.STOCK_ADJUST))
