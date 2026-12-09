@@ -71,11 +71,51 @@ public class ComponentServiceImpl implements ComponentService {
         // Resolved before the insert, so an unknown category id fails the request
         // instead of writing a component that points at nothing.
         ComponentCategory category = categoryService.requireById(request.getCategoryId());
+        requireFreeBarcode(request.getBarcode(), null);
         ComponentItem entity = componentMapper.toEntity(request, category);
         // Item code is system-assigned on creation and never taken from the request.
         entity.setItemCode(itemCodeGenerator.nextComponentCode());
         ComponentItem saved = componentRepository.save(entity);
+        int opening = saved.getQuantity() == null ? 0 : saved.getQuantity();
+        if (opening > 0) {
+            recordLedger(saved, opening, com.company.inventory.entity.StockReason.OPENING, "Opening stock");
+        }
         return componentMapper.toResponse(saved);
+    }
+
+    /**
+     * A quantity typed into the component form is still a stock movement: it goes in the
+     * stock ledger so the running balance always matches the shelf.
+     */
+    private void recordLedger(ComponentItem component, int delta, com.company.inventory.entity.StockReason reason,
+                              String remarks) {
+        transactionRepository.save(com.company.inventory.entity.InventoryTransaction.builder()
+                .component(component)
+                .transactionType(delta >= 0 ? com.company.inventory.entity.TransactionType.STOCK_IN
+                        : com.company.inventory.entity.TransactionType.STOCK_OUT)
+                .quantity(Math.abs(delta))
+                .reason(reason.name())
+                .remarks(remarks)
+                .createdBy(currentUsername())
+                .build());
+    }
+
+    /** One barcode, one part: a scan must never be ambiguous. */
+    private void requireFreeBarcode(String barcode, Long selfId) {
+        if (barcode == null || barcode.isBlank()) return;
+        componentRepository.findFirstByBarcode(barcode.trim())
+                .filter(other -> !other.getId().equals(selfId))
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException("Barcode " + barcode.trim() + " is already on "
+                            + other.getComponentName() + " (" + other.getItemCode() + ")"
+                            + (other.getStatus() == com.company.inventory.entity.ComponentStatus.ARCHIVED ? ", which is deleted" : ""));
+                });
+    }
+
+    private static String currentUsername() {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return auth == null ? "system" : auth.getName();
     }
 
     @Override
@@ -90,8 +130,15 @@ public class ComponentServiceImpl implements ComponentService {
                 });
 
         ComponentCategory category = categoryService.requireById(request.getCategoryId());
+        int before = existing.getQuantity() == null ? 0 : existing.getQuantity();
+        requireFreeBarcode(request.getBarcode(), id);
         componentMapper.updateEntity(request, existing, category);
         ComponentItem updated = componentRepository.save(existing);
+        int after = updated.getQuantity() == null ? 0 : updated.getQuantity();
+        if (after != before) {
+            recordLedger(updated, after - before, com.company.inventory.entity.StockReason.EDIT,
+                    "Quantity edited on the component: " + before + " → " + after);
+        }
         return componentMapper.toResponse(updated);
     }
 
@@ -442,6 +489,7 @@ public class ComponentServiceImpl implements ComponentService {
                             cb.like(cb.lower(root.get("unit")), pattern),
                             cb.like(cb.lower(root.get("location")), pattern),
                             cb.like(cb.lower(root.get("rackNo")), pattern),
+                            cb.like(cb.lower(root.get("barcode")), pattern),
                             cb.like(cb.lower(root.get("description")), pattern)
                     ));
                 }

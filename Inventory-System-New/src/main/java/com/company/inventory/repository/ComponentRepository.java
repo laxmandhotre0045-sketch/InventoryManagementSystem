@@ -55,6 +55,10 @@ public interface ComponentRepository extends JpaRepository<ComponentItem, Long>,
 
     Optional<ComponentItem> findByItemCode(String itemCode);
 
+    Optional<ComponentItem> findFirstByItemCodeIgnoreCase(String itemCode);
+
+    Optional<ComponentItem> findFirstByBarcode(String barcode);
+
     List<ComponentItem> findByItemCodeIsNullOrderByIdAsc();
 
     /**

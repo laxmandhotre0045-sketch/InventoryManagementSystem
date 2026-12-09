@@ -116,6 +116,30 @@ public class ComponentItem extends TenantScoped {
     private String rackNo;
 
     /**
+     * Barcode printed on the part by its maker or supplier (EAN-13, UPC, Code 128...), so a
+     * scan of the manufacturer's label finds it (F17). The item code is always scannable too.
+     */
+    @Column(length = 64)
+    private String barcode;
+
+    // ---- reorder rules (F15). minimumQuantity is the reorder point. ----
+
+    /** Order up to this level when reordering. Null = use the default rule. */
+    @Column(name = "max_quantity")
+    private Integer maxQuantity;
+
+    /** Fixed quantity to order each time (e.g. one reel). Used when no maximum is set. */
+    @Column(name = "reorder_qty")
+    private Integer reorderQty;
+
+    @Column(name = "preferred_supplier_id")
+    private Long preferredSupplierId;
+
+    /** Days the supplier usually takes to deliver. */
+    @Column(name = "lead_time_days")
+    private Integer leadTimeDays;
+
+    /**
      * Shelf on the rack, counted from the bottom (1 = lowest shelf). Together with
      * {@link #binNo} this pins the component to one bin in the 3D storage view.
      * Nullable: a component with only a rack is shown on the rack, without a bin.

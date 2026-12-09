@@ -28,6 +28,14 @@ const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 // The 3D page's data request starts together with its (large, three.js) code download.
 const Storage3DPage = lazy(() => { prefetchRackLayout(); return import('../pages/Storage3DPage'); });
 const SignupPage = lazy(() => import('../pages/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../pages/ResetPasswordPage'));
+const SecurityPage = lazy(() => import('../pages/SecurityPage'));
+const StockLedgerPage = lazy(() => import('../pages/StockLedgerPage'));
+const AuditLogPage = lazy(() => import('../pages/AuditLogPage'));
+const LocationsPage = lazy(() => import('../pages/LocationsPage'));
+const PurchaseOrdersPage = lazy(() => import('../pages/PurchaseOrdersPage'));
+const ReorderPlannerPage = lazy(() => import('../pages/ReorderPlannerPage'));
 
 // Module selection (post-login landing).
 const ModuleSelectionPage = lazy(() => import('../pages/ModuleSelectionPage'));
@@ -72,6 +80,20 @@ const AppRoutes = () => {
         }
       />
 
+      {/* Public: forgotten password, and the one-time reset link (works signed in or out). */}
+      <Route
+        path="/forgot-password"
+        element={
+          isAuthenticated
+            ? <Navigate to="/account/security" replace />
+            : <Suspense fallback={<PageFallback />}><ForgotPasswordPage /></Suspense>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={<Suspense fallback={<PageFallback />}><ResetPasswordPage /></Suspense>}
+      />
+
       {/* Public: phone invoice capture (reached by scanning the desktop QR). No auth. */}
       <Route
         path="/m/capture"
@@ -97,6 +119,11 @@ const AppRoutes = () => {
         }
       >
         <Route index element={<Navigate to="/modules" replace />} />
+        {/* Everyone's own password, two-step sign-in, devices and sign-in history. */}
+        <Route
+          path="account/security"
+          element={<Suspense fallback={<PageFallback />}><SecurityPage /></Suspense>}
+        />
         <Route
           path="dashboard"
           element={<Suspense fallback={<PageFallback />}><DashboardPage /></Suspense>}
@@ -136,6 +163,27 @@ const AppRoutes = () => {
         <Route
           path="inventory"
           element={<RoleRoute perm={P.STOCK_ADJUST}><Suspense fallback={<PageFallback />}><InventoryPage /></Suspense></RoleRoute>}
+        />
+        {/* Stock ledger: every movement with running balance; adjusting needs STOCK_ADJUST (checked inside). */}
+        <Route
+          path="stock-ledger"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><StockLedgerPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="locations"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><LocationsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="purchase-orders"
+          element={<RoleRoute perm={P.PURCHASES_VIEW}><Suspense fallback={<PageFallback />}><PurchaseOrdersPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="reorder"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><ReorderPlannerPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="audit-log"
+          element={<RoleRoute perm={P.AUDIT_VIEW}><Suspense fallback={<PageFallback />}><AuditLogPage /></Suspense></RoleRoute>}
         />
         <Route
           path="purchases"

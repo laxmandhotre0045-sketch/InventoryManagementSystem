@@ -72,6 +72,15 @@ services:
       # single boot with a real password, then set it back to false.
       SEED_DEFAULT_USERS: ${SEED_DEFAULT_USERS:-false}
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-true}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@example.com}
+      # Mail is only switched on when SPRING_MAIL_HOST is set (an empty host would break sending).
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:-true}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:-true}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-}

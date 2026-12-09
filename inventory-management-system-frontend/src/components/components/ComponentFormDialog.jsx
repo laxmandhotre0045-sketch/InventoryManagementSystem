@@ -10,7 +10,7 @@ import { colors } from '../../theme/tokens';
 
 const emptyForm = {
   componentName: '', categoryId: '', type: '', value: '', quantity: 0, minimumQuantity: 0, unitPrice: '',
-  location: '', rackNo: '', shelfNo: '', binNo: '', status: 'ACTIVE', description: '',
+  location: '', rackNo: '', shelfNo: '', binNo: '', status: 'ACTIVE', description: '', barcode: '',
 };
 
 // Sentinel value for the "create a new category" row in the category dropdown.
@@ -33,6 +33,7 @@ const formFromRow = (row) => ({
   quantity: row.quantity ?? 0, minimumQuantity: row.minimumQuantity ?? 0,
   unitPrice: row.unitPrice ?? '', location: row.location || '',
   rackNo: row.rackNo || '',
+  barcode: row.barcode || '',
   shelfNo: row.shelfNo ?? '', binNo: row.binNo ?? '',
   status: row.status || 'ACTIVE', description: row.description || '',
 });
@@ -216,6 +217,14 @@ const ComponentFormDialog = ({
                 error={form.value.trim() === ''}
                 helperText="The specific value within the type."
                 value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField
+                label="Barcode (optional)" fullWidth placeholder="Scan or type the maker's barcode (EAN / UPC / Code 128)"
+                inputProps={{ maxLength: 64, 'data-barcode-input': true }}
+                helperText="Scanning this barcode later finds this part. The item code always works too."
+                value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })}
               />
             </Grid>
             <Grid item xs={12} sm={6}>

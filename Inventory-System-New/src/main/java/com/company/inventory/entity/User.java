@@ -68,8 +68,41 @@ public class User {
     @Column(name = "active")
     private Boolean active;
 
+    /** Issued tokens carry this; bumping it signs the account out on every device. */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
+    /** Authenticator-app secret (Base32). Only enforced once {@link #totpEnabled} is true. */
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
+    @Column(name = "totp_enabled", nullable = false)
+    @Builder.Default
+    private Boolean totpEnabled = Boolean.FALSE;
+
+    /** Comma-separated SHA-256 hashes of unused one-time backup codes. */
+    @Column(name = "backup_codes", length = 1024)
+    private String backupCodes;
+
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    public boolean isTwoFactorEnabled() {
+        return Boolean.TRUE.equals(totpEnabled);
+    }
+
+    public int currentTokenVersion() {
+        return tokenVersion == null ? 0 : tokenVersion;
+    }
+
+    /** Invalidates every token issued so far (sign out everywhere). */
+    public void revokeSessions() {
+        tokenVersion = currentTokenVersion() + 1;
+    }
 
     /** Null-safe view of {@link #active} — pre-existing rows default to enabled. */
     public boolean isEnabled() {

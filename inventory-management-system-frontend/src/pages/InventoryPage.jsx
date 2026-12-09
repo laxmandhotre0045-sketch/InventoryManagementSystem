@@ -6,6 +6,7 @@ import {
 import { ArrowDownToLine, ArrowUpFromLine, Boxes } from 'lucide-react';
 import { stockIn, stockOut, getTransactionHistory } from '../api/inventoryApi';
 import { getComponents } from '../api/componentApi';
+import { getLocations, getPartLocations } from '../api/warehouseApi';
 import DataTable from '../components/common/DataTable';
 import { PageHeader, StatusBadge } from '../components/ui';
 import { colors } from '../theme/tokens';
@@ -27,7 +28,9 @@ const InventoryPage = () => {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
   const [total, setTotal] = useState(0);
-  const [form, setForm] = useState({ componentId: '', quantity: 1, remarks: '' });
+  const [form, setForm] = useState({ componentId: '', quantity: 1, remarks: '', warehouseId: '' });
+  const [locations, setLocations] = useState([]);
+  const [partStock, setPartStock] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogType, setDialogType] = useState('IN');
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
@@ -64,9 +67,24 @@ const InventoryPage = () => {
 
   const openDialog = (type) => {
     setDialogType(type);
-    setForm({ componentId: '', quantity: 1, remarks: '' });
+    setForm({ componentId: '', quantity: 1, remarks: '', warehouseId: '' });
+    setPartStock([]);
     setDialogOpen(true);
+    getLocations().then((l) => setLocations(l.filter((x) => x.active))).catch(() => setLocations([]));
   };
+
+  // Where the chosen part is kept, so the dialog can show what each location holds.
+  useEffect(() => {
+    if (!dialogOpen || !form.componentId) return undefined;
+    let live = true;
+    getPartLocations(form.componentId).then((p) => { if (live) setPartStock(p); }).catch(() => {});
+    return () => { live = false; };
+  }, [dialogOpen, form.componentId]);
+
+  const multiLocation = locations.length > 1;
+  const defaultLocation = locations.find((l) => l.isDefault);
+  const chosenLocationId = form.warehouseId || defaultLocation?.id;
+  const hereQty = partStock.find((p) => p.warehouseId === chosenLocationId)?.quantity;
 
   const handleSubmit = async () => {
     try {
@@ -74,6 +92,7 @@ const InventoryPage = () => {
         componentId: Number(form.componentId),
         quantity: Number(form.quantity),
         remarks: form.remarks,
+        ...(form.warehouseId ? { warehouseId: Number(form.warehouseId) } : {}),
       };
       if (dialogType === 'IN') {
         await stockIn(payload);
@@ -184,6 +203,20 @@ const InventoryPage = () => {
                 ))}
               </TextField>
             </Grid>
+            {multiLocation && (
+              <Grid item xs={12}>
+                <TextField select label="Location" fullWidth value={form.warehouseId || defaultLocation?.id || ''}
+                  onChange={(e) => setForm({ ...form, warehouseId: e.target.value })}
+                  helperText={form.componentId && hereQty != null ? `${hereQty} in stock here` : ' '}>
+                  {locations.map((l) => (
+                    <MenuItem key={l.id} value={l.id}>
+                      {l.name}{l.isDefault ? ' (default)' : ''}
+                      {partStock.length > 0 && ` — ${partStock.find((p) => p.warehouseId === l.id)?.quantity ?? 0} here`}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            )}
             <Grid item xs={12}>
               <TextField label="Quantity" type="number" fullWidth required inputProps={{ min: 1 }}
                 value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />

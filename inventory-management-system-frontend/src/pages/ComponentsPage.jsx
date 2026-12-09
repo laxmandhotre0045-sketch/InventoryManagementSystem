@@ -2,14 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box, Button, Card,
-  IconButton, TextField, MenuItem, Snackbar, Alert, Grid, Tooltip, Chip, InputAdornment,
+  IconButton, TextField, MenuItem, Snackbar, Alert, Grid, Tooltip, Chip, InputAdornment, Menu,
 } from '@mui/material';
 import {
-  Plus, Pencil, Trash2, RotateCcw, Filter, X, AlertTriangle, CircuitBoard, Search, Eye, FolderInput, FolderOpen, ScanSearch,
+  Plus, Pencil, Trash2, RotateCcw, Filter, X, AlertTriangle, CircuitBoard, Search, Eye, FolderInput, FolderOpen, ScanSearch, Printer,
 } from 'lucide-react';
 import {
-  getComponents, deleteComponent, restoreComponent, getLowStockComponents,
+  getComponents, deleteComponent, restoreComponent, getLowStockComponents, getComponentById,
 } from '../api/componentApi';
+import { LABEL_LAYOUTS, printPartLabels } from '../utils/printPartLabels';
 import { getComponentCategories } from '../api/componentCategoryApi';
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
@@ -141,6 +142,15 @@ const ComponentsPage = () => {
   // Pick up a term handed over by the navbar's global search, including when this
   // page is already mounted. The param is consumed so a later manual edit to the
   // field isn't overwritten and the URL stays clean.
+  // A part label's QR code opens /components?component=ID — show that part.
+  const componentParam = searchParams.get('component');
+  useEffect(() => {
+    if (!componentParam) return;
+    getComponentById(componentParam).then((res) => setDetail(res?.data || res)).catch(() => {});
+    setSearchParams({}, { replace: true });
+  }, [componentParam, setSearchParams]);
+  const [labelMenu, setLabelMenu] = useState(null);
+
   const queryParam = searchParams.get('q');
   useEffect(() => {
     if (queryParam === null) return;
@@ -322,6 +332,21 @@ const ComponentsPage = () => {
                 sx={{ bgcolor: colors.warningSoft, color: colors.warning, fontWeight: 600, '& .MuiChip-icon': { color: colors.warning } }}
               />
             )}
+            <Tooltip title="Print barcode labels for the parts listed below">
+              <span>
+                <Button variant="outlined" startIcon={<Printer size={16} />} disabled={!rows.length}
+                  onClick={(e) => setLabelMenu(e.currentTarget)}>
+                  Print labels
+                </Button>
+              </span>
+            </Tooltip>
+            <Menu anchorEl={labelMenu} open={!!labelMenu} onClose={() => setLabelMenu(null)}>
+              {Object.entries(LABEL_LAYOUTS).map(([key, l]) => (
+                <MenuItem key={key} onClick={() => { setLabelMenu(null); printPartLabels(rows.filter((r) => r.status !== 'ARCHIVED'), { layout: key }).catch(() => {}); }}>
+                  {l.label} — {rows.filter((r) => r.status !== 'ARCHIVED').length} parts on this page
+                </MenuItem>
+              ))}
+            </Menu>
             <Button variant="contained" startIcon={<Plus size={16} />} onClick={openCreate} disabled={!writeAccess}>
               Add Component
             </Button>

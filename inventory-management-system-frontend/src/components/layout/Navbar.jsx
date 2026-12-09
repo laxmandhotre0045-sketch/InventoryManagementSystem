@@ -4,7 +4,7 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -14,6 +14,9 @@ import SearchBar from '../ui/SearchBar';
 import NotificationBell from '../common/NotificationBell';
 import VoiceCommandButton from '../voice/VoiceCommandButton';
 import BomCheckDialog from '../bom/BomCheckDialog';
+import ScanDialog from '../scan/ScanDialog';
+import useScanner from '../storage3d/useScanner';
+import { P } from '../../auth/permissions';
 import CommandPalette, { Kbd } from '../common/CommandPalette';
 import { modKeyLabel } from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
@@ -45,6 +48,16 @@ const Navbar = ({
   const [anchorEl, setAnchorEl] = useState(null);
   const [query, setQuery] = useState('');
   const [bomOpen, setBomOpen] = useState(false);
+  const [scan, setScan] = useState(null); // null = closed, else { code }
+
+  // A USB / Bluetooth scanner used anywhere in the app opens the Scan window with the part.
+  // Storage 3D has its own scanner handling (it opens the drawer), so it is left alone there.
+  const scanAnywhere = can(P.COMPONENTS_VIEW) && !scan && !location.pathname.startsWith('/storage-3d');
+  useScanner((code) => {
+    // Scanning into a barcode box (e.g. the part form) fills that box instead.
+    if (document.activeElement?.closest?.('[data-barcode-input]')) return;
+    setScan({ code, at: Date.now() });
+  }, { enabled: scanAnywhere });
 
   // Upload a BOM / Excel to check stock — lives inside the search bar on desktop and
   // as its own icon on mobile (where the search bar is hidden).
@@ -175,6 +188,17 @@ const Navbar = ({
           onShowShortcuts={onShowShortcuts}
         />
 
+        {/* Scan — camera or scanner: look up, receive or issue parts */}
+        {can(P.COMPONENTS_VIEW) && (
+          <Tooltip title="Scan a barcode or QR — look up, receive or issue parts">
+            <IconButton onClick={() => setScan({ code: '' })} aria-label="Scan a barcode"
+              sx={{ color: colors.primary, '&:hover': { bgcolor: colors.primarySoft } }}>
+              <ScanLine size={20} />
+            </IconButton>
+          </Tooltip>
+        )}
+        <ScanDialog open={!!scan} initialCode={scan?.code} onClose={() => setScan(null)} />
+
         {/* Voice command — add/remove stock hands-free */}
         <VoiceCommandButton />
 
@@ -232,6 +256,10 @@ const Navbar = ({
               Settings
             </MenuItem>
           )}
+          <MenuItem onClick={() => { setAnchorEl(null); navigate('/account/security'); }}>
+            <ListItemIcon><ShieldCheck size={18} /></ListItemIcon>
+            Security &amp; sign-in
+          </MenuItem>
           <MenuItem onClick={() => { setAnchorEl(null); onShowShortcuts?.(); }}>
             <ListItemIcon><Keyboard size={18} /></ListItemIcon>
             Keyboard shortcuts

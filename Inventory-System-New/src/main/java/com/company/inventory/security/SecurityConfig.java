@@ -56,6 +56,9 @@ public class SecurityConfig {
                         .requestMatchers(
                                 api + "/auth/login",
                                 api + "/auth/signup",
+                                api + "/auth/login/2fa",
+                                api + "/auth/forgot-password",
+                                api + "/auth/reset-password",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
@@ -75,6 +78,8 @@ public class SecurityConfig {
                                 api + "/auth/me", api + "/dashboard/**", api + "/company",
                                 api + "/notifications/**", api + "/settings/**").authenticated()
                         .requestMatchers(HttpMethod.PUT, api + "/notifications/**").authenticated()
+                        // Each person's own password, two-step sign-in and devices.
+                        .requestMatchers(api + "/auth/security", api + "/auth/security/**").authenticated()
                         // Renewing your own session: anyone signed in.
                         .requestMatchers(HttpMethod.POST, api + "/auth/refresh").authenticated()
 
@@ -88,6 +93,15 @@ public class SecurityConfig {
                                 .hasAnyAuthority(perm(Permission.PROJECTS_VIEW), perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(api + "/team-members/**")
                                 .hasAnyAuthority(perm(Permission.PROJECTS_EDIT), perm(Permission.SETTINGS_MANAGE))
+
+                        // ---- Stock ledger: anyone who sees components may read it ----------
+                        .requestMatchers(HttpMethod.POST, api + "/stock-ledger/adjust").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/stock-ledger/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/stock-ledger/**").denyAll()
+
+                        // ---- Audit log ----------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/audit-logs/**").hasAuthority(perm(Permission.AUDIT_VIEW))
+                        .requestMatchers(api + "/audit-logs/**").denyAll()
 
                         // ---- Stock movements (before /components so it wins) --------------
                         .requestMatchers(api + "/inventory/**", api + "/voice/**").hasAuthority(perm(Permission.STOCK_ADJUST))
@@ -108,6 +122,23 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, api + "/storage-picks").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.GET, api + "/storage-picks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
                         .requestMatchers(api + "/storage-picks/**").denyAll()
+                        // Scanning (F17)
+                        .requestMatchers(HttpMethod.GET, api + "/scan", api + "/scan/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/scan/assign").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        .requestMatchers(api + "/scan", api + "/scan/**").denyAll()
+                        // Locations (F11): everyone who sees parts sees where they are; moving stock
+                        // between them is a stock adjustment; creating/editing them is storage setup.
+                        // ---- Purchase orders (F21) and reorder planner (F15) ------------------
+                        .requestMatchers(HttpMethod.GET, api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))
+                        .requestMatchers(api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_EDIT))
+                        .requestMatchers(HttpMethod.GET, api + "/reorder", api + "/reorder/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(HttpMethod.PUT, api + "/reorder/rules/*").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        .requestMatchers(HttpMethod.POST, api + "/reorder/create-pos").hasAuthority(perm(Permission.PURCHASES_EDIT))
+                        .requestMatchers(api + "/reorder", api + "/reorder/**").denyAll()
+                        .requestMatchers(HttpMethod.POST, api + "/warehouses/transfers").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/warehouses/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/warehouses/**").hasAuthority(perm(Permission.STORAGE_EDIT))
                         .requestMatchers(HttpMethod.GET, api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_VIEW))
                         .requestMatchers(api + "/storage-racks/**").hasAuthority(perm(Permission.STORAGE_EDIT))
 
