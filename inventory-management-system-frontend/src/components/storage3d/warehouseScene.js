@@ -241,8 +241,15 @@ const textTexture = (lines, {
   const n = Math.max(arr.length, 1);
   arr.forEach((t, i) => {
     let s = Math.floor((h / (n + 0.5)) * (i === 0 ? 0.92 : 0.72));
-    ctx.font = `${i === 0 ? weight : 400} ${s}px ${family}`;
-    while (s > 10 && ctx.measureText(String(t)).width > w - 14) { s -= 2; ctx.font = `${i === 0 ? weight : 400} ${s}px ${family}`; }
+    const font = (px) => `${i === 0 ? weight : 400} ${px}px ${family}`;
+    ctx.font = font(s);
+    // Shrink long text to fit: scale the size in one step (text width grows with the font
+    // size), then nudge down if rounding left it a pixel too wide. Measuring text is the
+    // slow part when a room has hundreds of labels.
+    const room = w - 14;
+    let tw = ctx.measureText(String(t)).width;
+    if (s > 10 && tw > room) { s = Math.max(10, Math.floor(s * (room / tw))); ctx.font = font(s); tw = ctx.measureText(String(t)).width; }
+    while (s > 10 && tw > room) { s -= 1; ctx.font = font(s); tw = ctx.measureText(String(t)).width; }
     ctx.fillText(String(t), w / 2, (h / (n + 1)) * (i + 1) + (n === 1 ? 0 : (i === 0 ? 3 : -2)));
   });
   const tex = new THREE.CanvasTexture(canvas);
@@ -312,7 +319,7 @@ const contactShadowTexture = () => {
 };
 
 export function createWarehouse(container, {
-  onSelect, onHover, onRackFocus, onQualityChange, onView, background = 0xe8e7e3, quality: initialQuality = 'auto',
+  onSelect, onHover, onRackFocus, onQualityChange, onView, onReady, background = 0xe8e7e3, quality: initialQuality = 'auto',
 } = {}) {
   // ---- renderer, overlays, camera ----------------------------------------------------
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -444,6 +451,11 @@ export function createWarehouse(container, {
   let frame = 0;
   let disposed = false;
   let introDone = false;
+  // While a new layout's shaders compile in the background nothing is drawn (drawing would
+  // force them to compile one by one on the main thread and freeze the page).
+  let compiling = false;
+  let pendingIntro = false;          // play the intro once the shaders are ready
+  let layoutSeq = 0;
   let perf = { frames: 0, time: 0, checked: false };
   const clock = new THREE.Clock();
   // On-demand rendering: frames left to draw even if nothing seems to move (covers things
@@ -926,7 +938,8 @@ export function createWarehouse(container, {
 
   function clear() {
     clearRoute();
-    tweens = tweens.filter((t) => t.key === 'intro');
+    // Keep the intro running (lights + walk in) if fresher data arrives in the middle of it.
+    tweens = tweens.filter((t) => t.key === 'intro' || (t.key === 'camera' && !introDone));
     hovered = null; located = null; lifted = null; hideCallout();
     bins.length = 0; pickables.length = 0; byComponent.clear();
     racks.forEach((r) => disposeGroup(r.group));
@@ -1117,6 +1130,12 @@ export function createWarehouse(container, {
   };
   const onLeave = () => { hovered = null; renderer.domElement.style.cursor = ''; onHover?.(null); };
   const skipIntro = () => {
+    if (pendingIntro) {
+      // Skipped before the room was ready to show: start at the overview instead.
+      pendingIntro = false;
+      const { target, cam } = overview();
+      controls.target.copy(target); camera.position.copy(cam);
+    }
     if (introDone) return;
     tweens = tweens.filter((t) => t.key !== 'intro');
     renderer.toneMappingExposure = EXPOSURE; lights.forEach(({ l, on }) => { l.intensity = on; });
@@ -1471,6 +1490,8 @@ export function createWarehouse(container, {
     if (controls.update()) active = true;
     if (controls.autoRotate) active = true;
 
+    // Shaders still compiling: keep the last frame on screen (and the frame budget intact).
+    if (compiling) { renderedLast = false; return; }
     // Nothing changed: skip the frame entirely — an idle Storage 3D tab costs ~0 GPU.
     if (!active && dirty <= 0) { renderedLast = false; return; }
     dirty -= 1;
@@ -1528,8 +1549,25 @@ export function createWarehouse(container, {
       renderer.toneMappingExposure = v * EXPOSURE;
       lights.forEach(({ l, on }) => { l.intensity = on * Math.max(0.05, v); });
     };
-    tween({ key: 'intro', duration: 1.5, easing: (k) => k, update: flicker, done: () => { introDone = true; } });
-    setTimeout(() => { if (!disposed) flyTo(target, cam, 2.2); }, 550);
+    // Kept short: until it ends the room still feels like it's loading.
+    tween({ key: 'intro', duration: 0.9, easing: (k) => k, update: flicker, done: () => { introDone = true; } });
+    setTimeout(() => { if (!disposed && !introDone) flyTo(target, cam, 1.4); }, 120);
+  }
+
+  /**
+   * Compile every shader the scene needs without blocking the page: the driver builds them
+   * in parallel in the background (KHR_parallel_shader_compile), instead of one at a time
+   * on the main thread during the first frame. Resolves when they are all ready.
+   */
+  function precompile() {
+    const prev = renderer.getRenderTarget();
+    // The composer tiers draw the scene into an off-screen target (tone mapping happens in
+    // the output pass), 'low' draws straight to the canvas — compile the matching variants.
+    renderer.setRenderTarget(tier === 'low' ? null : composer.readBuffer);
+    let ready;
+    try { ready = renderer.compileAsync(scene, camera); } catch { ready = null; } finally { renderer.setRenderTarget(prev); }
+    // Never hold the room back for long (lost context, driver quirks): draw anyway.
+    return Promise.race([ready, new Promise((r) => { setTimeout(r, 4000); })]).catch(() => {});
   }
 
   // ---- public API ---------------------------------------------------------------------
@@ -1555,11 +1593,25 @@ export function createWarehouse(container, {
       if (keepCamera && !firstLayout) {
         controls.target.copy(prevTarget); camera.position.copy(prevCam);
       } else {
-        const { target, cam } = overview();
-        playIntro(target, cam);
+        pendingIntro = true;
       }
       firstLayout = false;
       perf = { frames: 0, time: 0, checked: false };
+
+      // Show the room once its shaders are compiled (a newer layout takes over the wait).
+      const seq = ++layoutSeq;
+      compiling = true;
+      precompile().then(() => {
+        if (disposed || seq !== layoutSeq) return;
+        compiling = false;
+        if (pendingIntro) {
+          pendingIntro = false;
+          const { target, cam } = overview();
+          playIntro(target, cam);
+        }
+        invalidate(4);
+        onReady?.();
+      });
     },
 
     locate(componentId) {

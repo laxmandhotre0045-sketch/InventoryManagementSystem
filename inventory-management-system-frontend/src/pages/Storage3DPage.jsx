@@ -24,7 +24,7 @@ import {
   STOCK, heatColor, hexCss, itemStock, matchesQuery, rackStats, slotCode, slotValue,
 } from '../components/storage3d/rackModel';
 import {
-  createStorageRack, deleteStorageRack, getRackLayout, updateStorageRack,
+  cachedRackLayout, createStorageRack, deleteStorageRack, loadRackLayout, updateStorageRack,
 } from '../api/storageRackApi';
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
@@ -89,6 +89,7 @@ const Storage3DPage = () => {
   const firstLoad = useRef(true);
 
   const [layout, setLayout] = useState(null);
+  const [sceneReady, setSceneReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -125,6 +126,38 @@ const Storage3DPage = () => {
   const lastKeyAt = useRef(0);
   const pickingRef = useRef(false);
 
+  // ---- layout data -------------------------------------------------------------------
+  // JSON of the layout on screen, so a reload that brings nothing new doesn't rebuild.
+  const shownJson = useRef('');
+  const showLayout = useCallback((data, keepCamera) => {
+    const json = JSON.stringify(data);
+    if (json === shownJson.current) return;
+    shownJson.current = json;
+    setLayout({ ...data, keepCamera });
+  }, []);
+  // initial: join the request the route already started. Every other call (after a pick,
+  // a rack edit, Retry) asks the server again.
+  const load = useCallback(async ({ keepCamera = false, initial = false } = {}) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await loadRackLayout({ fresh: !initial });
+      showLayout(res.data, keepCamera || (initial && !!shownJson.current));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not load the storage layout.');
+    } finally {
+      setLoading(false);
+    }
+  }, [showLayout]);
+  // Runs before the scene is built below, so the request is already on its way while the
+  // renderer starts up. Coming back to the page: draw the last layout at once, then swap
+  // in the fresh one only if something changed.
+  useEffect(() => {
+    const cached = cachedRackLayout();
+    if (cached) showLayout(cached.data, false);
+    load({ initial: true });
+  }, [load, showLayout]);
+
   // ---- scene lifecycle: create once, dispose on leave --------------------------------
   useEffect(() => {
     const wh = createWarehouse(mountRef.current, {
@@ -135,6 +168,8 @@ const Storage3DPage = () => {
       onRackFocus: setFocusedRack,
       onQualityChange: ({ tier: t }) => setTier(t),
       onView: setView,
+      // The room's shaders are compiled and it is about to be drawn.
+      onReady: () => setSceneReady(true),
       quality: localStorage.getItem('storage3d.quality') || 'auto',
     });
     sceneRef.current = wh;
@@ -142,43 +177,28 @@ const Storage3DPage = () => {
     return () => { wh.dispose(); sceneRef.current = null; };
   }, []);
 
-  const load = useCallback(async ({ keepCamera = false } = {}) => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await getRackLayout();
-      setLayout({ ...res.data, keepCamera });
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not load the storage layout.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
-  // Push data into the scene whenever it changes, then honour the deep link once.
+  // Push data into the scene whenever it changes.
   useEffect(() => {
-    if (!layout || !sceneRef.current) return undefined;
+    if (!layout || !sceneRef.current) return;
     sceneRef.current.setLayout(layout, { keepCamera: layout.keepCamera });
-    if (!firstLoad.current) return undefined;
+  }, [layout]);
+
+  // Honour the deep link once, as soon as the room is on screen.
+  useEffect(() => {
+    if (!sceneReady || !firstLoad.current) return;
     firstLoad.current = false;
+    const s = sceneRef.current;
     const id = params.get('component');
     const rack = params.get('rack');
     const shelf = Number(params.get('shelf'));
     const bin = Number(params.get('bin'));
-    if (!id && !rack) return undefined;
-    // Let the units rise first, then fly.
-    const t = setTimeout(() => {
-      const s = sceneRef.current;
-      if (!s) return;
-      if (id && !s.locate(Number(id))) setToast('That component is not in any storage unit yet.');
-      if (!id && rack) {
-        const ok = shelf && bin ? s.openSlot(rack, shelf, bin) : s.focusRack(rack);
-        if (!ok && !s.focusRack(rack)) setToast(`Unit ${rack} not found.`);
-      }
-    }, 1300);
-    return () => clearTimeout(t);
-  }, [layout]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!s || (!id && !rack)) return;
+    if (id && !s.locate(Number(id))) setToast('That component is not in any storage unit yet.');
+    if (!id && rack) {
+      const ok = shelf && bin ? s.openSlot(rack, shelf, bin) : s.focusRack(rack);
+      if (!ok && !s.focusRack(rack)) setToast(`Unit ${rack} not found.`);
+    }
+  }, [sceneReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- derived data -------------------------------------------------------------------
   const racks = useMemo(() => layout?.racks || [], [layout]);
@@ -552,7 +572,7 @@ const Storage3DPage = () => {
         >
           <Box ref={mountRef} sx={{ position: 'absolute', inset: 0 }} />
 
-          {loading && !layout && (
+          {!error && (!layout || !sceneReady) && (
             <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
               <Box sx={{ textAlign: 'center' }}>
                 <Box sx={{

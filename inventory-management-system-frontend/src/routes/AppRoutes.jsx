@@ -8,6 +8,7 @@ import Layout from '../components/layout/Layout';
 import ScrollToTop from '../components/common/ScrollToTop';
 import RouteProgress from '../components/common/RouteProgress';
 import LoginPage from '../pages/LoginPage';
+import { prefetchRackLayout } from '../api/storageRackApi';
 
 // Lazy-load page bundles so each route is code-split and loaded on demand.
 const DashboardPage = lazy(() => import('../pages/DashboardPage'));
@@ -24,7 +25,8 @@ const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const InventoryReportPage = lazy(() => import('../pages/InventoryReportPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
-const Storage3DPage = lazy(() => import('../pages/Storage3DPage'));
+// The 3D page's data request starts together with its (large, three.js) code download.
+const Storage3DPage = lazy(() => { prefetchRackLayout(); return import('../pages/Storage3DPage'); });
 const SignupPage = lazy(() => import('../pages/SignupPage'));
 
 // Module selection (post-login landing).
