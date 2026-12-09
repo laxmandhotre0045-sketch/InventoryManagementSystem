@@ -24,6 +24,7 @@ public enum Permission {
     PROJECTS_EDIT("Projects", "Edit", "Create projects, assign stock and team members"),
     PURCHASES_VIEW("Purchases", "View", "See purchases and invoices"),
     PURCHASES_EDIT("Purchases", "Edit", "Record purchases, read invoices with AI, delete and restore"),
+    PURCHASES_APPROVE("Purchases", "Approve", "Approve purchase orders before they are sent to suppliers"),
     SUPPLIERS_VIEW("Suppliers", "View", "See suppliers"),
     SUPPLIERS_EDIT("Suppliers", "Edit", "Add and edit suppliers"),
     REPORTS_VIEW("Reports", "View", "Open the reports"),
@@ -67,7 +68,7 @@ public enum Permission {
         if (all.contains(EQUIPMENT_EDIT)) all.add(EQUIPMENT_VIEW);
         if (all.contains(STORAGE_EDIT)) all.add(STORAGE_VIEW);
         if (all.contains(PROJECTS_EDIT)) all.add(PROJECTS_VIEW);
-        if (all.contains(PURCHASES_EDIT)) all.add(PURCHASES_VIEW);
+        if (all.contains(PURCHASES_EDIT) || all.contains(PURCHASES_APPROVE)) all.add(PURCHASES_VIEW);
         if (all.contains(SUPPLIERS_EDIT)) all.add(SUPPLIERS_VIEW);
         return all;
     }
