@@ -128,6 +128,14 @@ public class SecurityConfig {
                         .requestMatchers(api + "/scan", api + "/scan/**").denyAll()
                         // Locations (F11): everyone who sees parts sees where they are; moving stock
                         // between them is a stock adjustment; creating/editing them is storage setup.
+                        // ---- Purchase orders (F21) and reorder planner (F15) ------------------
+                        .requestMatchers(HttpMethod.GET, api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))
+                        .requestMatchers(api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_EDIT))
+                        .requestMatchers(HttpMethod.GET, api + "/reorder", api + "/reorder/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(HttpMethod.PUT, api + "/reorder/rules/*").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        .requestMatchers(HttpMethod.POST, api + "/reorder/create-pos").hasAuthority(perm(Permission.PURCHASES_EDIT))
+                        .requestMatchers(api + "/reorder", api + "/reorder/**").denyAll()
                         .requestMatchers(HttpMethod.POST, api + "/warehouses/transfers").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.GET, api + "/warehouses/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/warehouses/**").hasAuthority(perm(Permission.STORAGE_EDIT))

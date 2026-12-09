@@ -58,7 +58,7 @@ public class AuditTrailListener implements PostInsertEventListener, PostUpdateEv
     /** Records that are history themselves, or too noisy to be useful here. */
     private static final Set<String> SKIP_ENTITIES = Set.of(
             "AuditLog", "Notification", "InvoiceExtraction", "InventoryTransaction", "StoragePickLine",
-            "PurchaseItem");
+            "PurchaseItem", "PurchaseOrderLine");
 
     /** Bookkeeping fields, and secrets whose values must never be written anywhere. */
     private static final Set<String> SKIP_FIELDS = Set.of(
@@ -70,6 +70,7 @@ public class AuditTrailListener implements PostInsertEventListener, PostUpdateEv
     private static final Map<String, String> TYPE_CODES = Map.ofEntries(
             Map.entry("ComponentItem", "COMPONENT"),
             Map.entry("Warehouse", "LOCATION"),
+            Map.entry("PurchaseOrder", "PURCHASE_ORDER"),
             Map.entry("ComponentCategory", "CATEGORY"),
             Map.entry("AccessRole", "ROLE"),
             Map.entry("AppSetting", "SETTING"));
@@ -228,7 +229,7 @@ public class AuditTrailListener implements PostInsertEventListener, PostUpdateEv
     }
 
     private static Optional<Method> findLabelGetter(Class<?> type) {
-        String[] preferred = {"getComponentName", "getProjectName", "getEquipmentName", "getSupplierName",
+        String[] preferred = {"getAuditLabel", "getComponentName", "getProjectName", "getEquipmentName", "getSupplierName",
                 "getCategoryName", "getRackName", "getName", "getTitle", "getInvoiceNumber", "getPickNumber",
                 "getUsername", "getSettingKey", "getKey", "getEmail", "getRackCode", "getCode"};
         for (String name : preferred) {
