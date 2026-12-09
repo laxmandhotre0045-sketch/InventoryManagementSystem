@@ -86,6 +86,10 @@ public class ComponentRequest {
     @Size(max = 50, message = "Rack no must be at most 50 characters")
     private String rackNo;
 
+    @Schema(description = "Manufacturer / supplier barcode (EAN, UPC, Code 128...)", example = "8901234567890")
+    @Size(max = 64, message = "Barcode must be at most 64 characters")
+    private String barcode;
+
     @Schema(description = "Shelf on the rack, 1 = bottom shelf", example = "2")
     @jakarta.validation.constraints.Min(value = 1, message = "Shelf must be 1 or more")
     @jakarta.validation.constraints.Max(value = 50, message = "Shelf must be at most 50")

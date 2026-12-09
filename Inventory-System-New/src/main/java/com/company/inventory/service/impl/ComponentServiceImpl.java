@@ -71,6 +71,7 @@ public class ComponentServiceImpl implements ComponentService {
         // Resolved before the insert, so an unknown category id fails the request
         // instead of writing a component that points at nothing.
         ComponentCategory category = categoryService.requireById(request.getCategoryId());
+        requireFreeBarcode(request.getBarcode(), null);
         ComponentItem entity = componentMapper.toEntity(request, category);
         // Item code is system-assigned on creation and never taken from the request.
         entity.setItemCode(itemCodeGenerator.nextComponentCode());
@@ -99,6 +100,18 @@ public class ComponentServiceImpl implements ComponentService {
                 .build());
     }
 
+    /** One barcode, one part: a scan must never be ambiguous. */
+    private void requireFreeBarcode(String barcode, Long selfId) {
+        if (barcode == null || barcode.isBlank()) return;
+        componentRepository.findFirstByBarcode(barcode.trim())
+                .filter(other -> !other.getId().equals(selfId))
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException("Barcode " + barcode.trim() + " is already on "
+                            + other.getComponentName() + " (" + other.getItemCode() + ")"
+                            + (other.getStatus() == com.company.inventory.entity.ComponentStatus.ARCHIVED ? ", which is deleted" : ""));
+                });
+    }
+
     private static String currentUsername() {
         org.springframework.security.core.Authentication auth =
                 org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
@@ -118,6 +131,7 @@ public class ComponentServiceImpl implements ComponentService {
 
         ComponentCategory category = categoryService.requireById(request.getCategoryId());
         int before = existing.getQuantity() == null ? 0 : existing.getQuantity();
+        requireFreeBarcode(request.getBarcode(), id);
         componentMapper.updateEntity(request, existing, category);
         ComponentItem updated = componentRepository.save(existing);
         int after = updated.getQuantity() == null ? 0 : updated.getQuantity();
@@ -475,6 +489,7 @@ public class ComponentServiceImpl implements ComponentService {
                             cb.like(cb.lower(root.get("unit")), pattern),
                             cb.like(cb.lower(root.get("location")), pattern),
                             cb.like(cb.lower(root.get("rackNo")), pattern),
+                            cb.like(cb.lower(root.get("barcode")), pattern),
                             cb.like(cb.lower(root.get("description")), pattern)
                     ));
                 }
