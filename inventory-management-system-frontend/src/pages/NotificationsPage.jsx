@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box, Card, Button, Typography, Divider, ToggleButtonGroup, ToggleButton,
   Pagination, Snackbar, Alert, CircularProgress,
@@ -28,6 +29,7 @@ const formatWhen = (value) => {
 const SIZE = 12;
 
 const NotificationsPage = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -51,6 +53,7 @@ const NotificationsPage = () => {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleRead = async (n) => {
+    if (n.referenceType === 'FAULT' && n.referenceId) navigate(`/faults?id=${n.referenceId}`);
     if (n.read) return;
     try {
       await markNotificationRead(n.id);

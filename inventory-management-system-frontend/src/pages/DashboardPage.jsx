@@ -18,6 +18,7 @@ import { colors } from '../theme/tokens';
 import { formatCurrency as currency } from '../utils/currency';
 import { downloadCsv } from '../utils/csv';
 import StorageGlanceCard from '../components/dashboard/StorageGlanceCard';
+import FaultsCard from '../components/dashboard/FaultsCard';
 
 const num = (n) => Number(n || 0).toLocaleString();
 
@@ -517,6 +518,9 @@ const DashboardPage = () => {
 
       {/* Mini front view of every rack — hides itself if the layout endpoint fails. */}
       <StorageGlanceCard sx={{ ...brightPanelSx, mb: 2 }} />
+
+      {/* Faulty parts / equipment and the replacements taken for them. */}
+      {can([P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW]) && <FaultsCard sx={{ ...brightPanelSx, mb: 2 }} />}
 
       {/* Recent activity + (projects, recently added) */}
       <Grid container spacing={2}>

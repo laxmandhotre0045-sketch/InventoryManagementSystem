@@ -18,6 +18,8 @@ public enum StockReason {
     PROJECT_ISSUE("Issued to project", false),
     PICK("Storage pick", false),
     USED("Used / consumed", false),
+    /** Taken to replace a part that turned out faulty (see FaultReport). */
+    REPLACEMENT("Replacement for a faulty part", false),
     MANUAL_IN("Stock in", false),
     MANUAL_OUT("Stock out", false),
     TRANSFER_IN("Transfer in", false),
@@ -62,6 +64,7 @@ public enum StockReason {
         if (r.startsWith("Project usage:")) return PROJECT_ISSUE;
         if (r.startsWith("Storage pick ")) return PICK;
         if (r.startsWith("Used [")) return USED;
+        if (r.startsWith("Replacement for FLT-")) return REPLACEMENT;
         return type == TransactionType.STOCK_IN ? MANUAL_IN : MANUAL_OUT;
     }
 

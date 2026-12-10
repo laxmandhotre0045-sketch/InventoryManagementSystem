@@ -7,7 +7,7 @@ import {
 import {
   Archive, BellRing, Box as BoxIcon, Camera, Copy, Crosshair, ExternalLink, Eye, Gauge, IndianRupee, Keyboard, ListPlus, Route,
   Layers, Maximize2, Minimize2, Minus, Move3d, PackageOpen, Pencil, Plus, Printer, RotateCcw, RotateCw,
-  Search, Trash2, TriangleAlert, View, Warehouse, X,
+  Search, Trash2, TriangleAlert, View, Warehouse, X, FolderInput, PackagePlus, ShieldAlert, MousePointerClick,
 } from 'lucide-react';
 import { MetricCard, PageHeader } from '../components/ui';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -20,6 +20,10 @@ import StorageMinimap from '../components/storage3d/StorageMinimap';
 import useScanner, { parseScan } from '../components/storage3d/useScanner';
 import RackFormDialog, { emptyRackForm, rackToForm } from '../components/storage3d/RackFormDialog';
 import { printRackLabels } from '../components/storage3d/printLabels';
+import PlacePartDialog from '../components/storage3d/PlacePartDialog';
+import ComponentFormDialog from '../components/components/ComponentFormDialog';
+import ReportFaultDialog from '../components/faults/ReportFaultDialog';
+import { getComponentCategories } from '../api/componentCategoryApi';
 import {
   STOCK, heatColor, hexCss, itemStock, matchesQuery, rackStats, slotCode, slotValue,
 } from '../components/storage3d/rackModel';
@@ -80,6 +84,8 @@ const Storage3DPage = () => {
   const { can } = useAuth();
   const writeAccess = can(P.STORAGE_EDIT);
   const canPick = can(P.STOCK_ADJUST); // confirming a pick takes parts out of stock
+  const canAddPart = can(P.COMPONENTS_EDIT); // a new component straight into a drawer
+  const canReportFault = can([P.STOCK_ADJUST, P.PROJECTS_EDIT, P.COMPONENTS_EDIT]);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const stageRef = useRef(null);
@@ -125,29 +131,44 @@ const Storage3DPage = () => {
   const shortcutTimer = useRef(null);
   const lastKeyAt = useRef(0);
   const pickingRef = useRef(false);
+  // Adding and filing parts from the room, and reporting a faulty one.
+  const [addPart, setAddPart] = useState(null); // { rackNo, shelfNo, binNo }: new-component form
+  const [categories, setCategories] = useState([]);
+  const [movePart, setMovePart] = useState(null); // { slot, component? }: file a part in a drawer
+  const [faultPart, setFaultPart] = useState(null); // component to report faulty
+  // "Choose its drawer": the next drawer clicked (in 3D or the front view) receives this part.
+  const [placing, setPlacing] = useState(null);
+  const placingRef = useRef(null);
+  const [unplacedHit, setUnplacedHit] = useState(null); // located part whose drawer is not recorded
+  const [showUnplaced, setShowUnplaced] = useState(false);
+  const pendingLocate = useRef(null); // open this component's drawer once the next layout is in
+  const autoOpened = useRef(''); // the search hit already opened, so typing on doesn't re-fly
 
   // ---- layout data -------------------------------------------------------------------
   // JSON of the layout on screen, so a reload that brings nothing new doesn't rebuild.
   const shownJson = useRef('');
   const showLayout = useCallback((data, keepCamera) => {
     const json = JSON.stringify(data);
-    if (json === shownJson.current) return;
+    if (json === shownJson.current) return false;
     shownJson.current = json;
     setLayout({ ...data, keepCamera });
+    return true;
   }, []);
   // initial: join the request the route already started. Every other call (after a pick,
   // a rack edit, Retry) asks the server again.
   const load = useCallback(async ({ keepCamera = false, initial = false } = {}) => {
     setLoading(true);
     setError('');
+    let changed = false;
     try {
       const res = await loadRackLayout({ fresh: !initial });
-      showLayout(res.data, keepCamera || (initial && !!shownJson.current));
+      changed = showLayout(res.data, keepCamera || (initial && !!shownJson.current));
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load the storage layout.');
     } finally {
       setLoading(false);
     }
+    return changed;
   }, [showLayout]);
   // Runs before the scene is built below, so the request is already on its way while the
   // renderer starts up. Coming back to the page: draw the last layout at once, then swap
@@ -163,7 +184,14 @@ const Storage3DPage = () => {
     const wh = createWarehouse(mountRef.current, {
       // Opening a drawer shows its details on the Find tab — except while walking the
       // pick route, where the pick list should stay in view.
-      onSelect: (s) => { setSelected(s); if (s) { setFocusedRack(s.rackCode); if (!pickingRef.current) setTab(0); } },
+      onSelect: (s) => {
+        // Choosing a drawer for a part that has none: the drawer clicked receives it.
+        if (s && placingRef.current) {
+          setMovePart({ slot: { rackCode: s.rackCode, shelf: s.shelf, bin: s.bin }, component: placingRef.current });
+        }
+        setSelected(s);
+        if (s) { setFocusedRack(s.rackCode); if (!pickingRef.current) setTab(0); }
+      },
       onHover: setHover,
       onRackFocus: setFocusedRack,
       onQualityChange: ({ tier: t }) => setTier(t),
@@ -181,6 +209,12 @@ const Storage3DPage = () => {
   useEffect(() => {
     if (!layout || !sceneRef.current) return;
     sceneRef.current.setLayout(layout, { keepCamera: layout.keepCamera });
+    // After adding / moving / reporting a part: open its drawer in the rebuilt room.
+    if (pendingLocate.current != null) {
+      const id = pendingLocate.current;
+      pendingLocate.current = null;
+      sceneRef.current.locate(id);
+    }
   }, [layout]);
 
   // Honour the deep link once, as soon as the room is on screen.
@@ -237,7 +271,26 @@ const Storage3DPage = () => {
     if (m && a) return (c) => m(c) && a(c);
     return m || a;
   }, [q, alerts]);
-  const hits = useMemo(() => (q ? allItems.filter(filterFn).slice(0, 60) : []), [allItems, filterFn, q]);
+  // Best match first: exact name / code, then starts-with, then a word that starts with the
+  // text, then anything containing it. Parts in a known drawer before rack-only ones.
+  const hits = useMemo(() => {
+    if (!q) return [];
+    const rank = (c) => {
+      const name = String(c.componentName || '').toLowerCase();
+      const code = String(c.itemCode || '').toLowerCase();
+      const val = String(c.value || '').toLowerCase();
+      let r = 3;
+      if (name === q || code === q) r = 0;
+      else if (name.startsWith(q) || code.startsWith(q) || val === q) r = 1;
+      else if (name.split(/[\s,/·()_-]+/).some((w) => w.startsWith(q)) || val.startsWith(q)) r = 2;
+      return r + (c.shelf ? 0 : 0.5);
+    };
+    return allItems.filter(filterFn)
+      .map((c) => ({ c, r: rank(c) }))
+      .sort((a, b) => a.r - b.r || String(a.c.componentName).localeCompare(String(b.c.componentName)))
+      .slice(0, 60)
+      .map((x) => x.c);
+  }, [allItems, filterFn, q]);
   useEffect(() => { sceneRef.current?.setFilter(filterFn); }, [filterFn, layout]);
 
   // ---- floor plan, alerts, pick route: re-applied after every layout load ------------
@@ -382,9 +435,53 @@ const Storage3DPage = () => {
     sceneRef.current?.setViewMode(m);
   };
 
-  const locate = (c) => {
-    sceneRef.current?.locate(c.id);
+  /**
+   * Walk to a part: the camera flies to its cabinet, the drawer slides out and the part
+   * lifts up with a callout. A part whose drawer was never recorded can only show its cabinet.
+   */
+  const locate = (c, { auto = false } = {}) => {
+    const s = sceneRef.current;
+    if (!s) return;
+    s.locate(c.id);
     setParams({ component: String(c.id) }, { replace: true });
+    setUnplacedHit(c.shelf ? null : c);
+    if (!auto) autoOpened.current = String(c.id);
+  };
+
+  // Searching opens the best match by itself once typing pauses — no Enter or click needed.
+  // It re-flies only when the best match changes, so refining the text doesn't jolt the room.
+  useEffect(() => {
+    if (!q) { autoOpened.current = ''; return undefined; }
+    if (q.length < 2 || !hits[0] || !sceneReady || placing) return undefined;
+    const best = hits[0];
+    if (autoOpened.current === String(best.id)) return undefined;
+    const t = setTimeout(() => { autoOpened.current = String(best.id); locate(best, { auto: true }); }, 650);
+    return () => clearTimeout(t);
+  }, [q, hits, sceneReady, placing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Reload after a change, then open the drawer of `componentId` so the result is visible. */
+  const refreshAndShow = async (componentId) => {
+    pendingLocate.current = componentId ?? null;
+    const changed = await load({ keepCamera: true });
+    if (!changed && pendingLocate.current != null) {
+      const id = pendingLocate.current;
+      pendingLocate.current = null;
+      sceneRef.current?.locate(id);
+    }
+  };
+
+  const startPlacing = (c) => {
+    placingRef.current = c;
+    setPlacing(c);
+    setUnplacedHit(null);
+    sceneRef.current?.focusRack(c.rackCode);
+    setToast(`Click the drawer where ${c.componentName} is kept`);
+  };
+  const cancelPlacing = () => { placingRef.current = null; setPlacing(null); };
+
+  const openAddPart = async (slot) => {
+    try { const res = await getComponentCategories(); setCategories(res.data || []); } catch { setCategories([]); }
+    setAddPart({ rackNo: slot.rackCode, shelfNo: slot.shelf, binNo: slot.bin });
   };
 
   const resetView = () => {
@@ -450,7 +547,7 @@ const Storage3DPage = () => {
       shortcutTimer.current = setTimeout(() => {
         shortcutTimer.current = null;
         if (k === '/') { setTab(0); searchRef.current?.focus(); }
-        else if (k === 'escape') closeDrawer();
+        else if (k === 'escape') { cancelPlacing(); closeDrawer(); }
         else if (k === 'r') resetView();
         else if (k === 'f') toggleFullscreen();
         else if (k === 'a') toggleRotate();
@@ -688,6 +785,12 @@ const Storage3DPage = () => {
 
         {/* ---- side panel ---- */}
         <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
+          {placing && (
+            <Alert severity="info" icon={<MousePointerClick size={18} />}
+              action={<Button size="small" color="inherit" onClick={cancelPlacing}>Cancel</Button>}>
+              Click the drawer where <b>{placing.componentName}</b> is kept — in the room, or in the front view below.
+            </Alert>
+          )}
           {/* Selected drawer */}
           <Collapse in={!!selected} unmountOnExit>
             {selected && (
@@ -707,9 +810,24 @@ const Storage3DPage = () => {
                     <Tooltip title="Close (Esc)"><IconButton size="small" onClick={closeDrawer}><X size={16} /></IconButton></Tooltip>
                   </Box>
                 </Box>
+                {(canAddPart || writeAccess) && (
+                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.25 }}>
+                    {canAddPart && (
+                      <Button size="small" variant="contained" startIcon={<PackagePlus size={15} />} onClick={() => openAddPart(selected)}>
+                        Add new part here
+                      </Button>
+                    )}
+                    {writeAccess && (
+                      <Button size="small" variant="outlined" startIcon={<FolderInput size={15} />}
+                        onClick={() => setMovePart({ slot: { rackCode: selected.rackCode, shelf: selected.shelf, bin: selected.bin } })}>
+                        Move a part here
+                      </Button>
+                    )}
+                  </Box>
+                )}
                 {selected.components.length === 0 && (
                   <Typography sx={{ fontSize: '0.8rem', color: colors.textMuted, py: 1 }}>
-                    This drawer is empty. Set Rack <b>{selected.rackCode}</b>, Shelf <b>{selected.shelf}</b>, Bin <b>{selected.bin}</b> on a component to file it here.
+                    This drawer is empty.{canAddPart || writeAccess ? ' Add a new part or move one here.' : ''}
                   </Typography>
                 )}
                 <Box sx={{ display: 'grid', gap: 1, maxHeight: 300, overflowY: 'auto' }}>
@@ -727,6 +845,11 @@ const Storage3DPage = () => {
                             <Tooltip title="Add to pick list">
                               <IconButton size="small" onClick={() => addToPick(c)}><ListPlus size={14} /></IconButton>
                             </Tooltip>
+                            {canReportFault && (
+                              <Tooltip title="Faulty? Report it and take a replacement">
+                                <IconButton size="small" sx={{ color: colors.danger }} onClick={() => setFaultPart(c)}><ShieldAlert size={14} /></IconButton>
+                              </Tooltip>
+                            )}
                             <Tooltip title="Open in Components">
                               <IconButton size="small" onClick={() => navigate(`/components?q=${encodeURIComponent(c.componentName)}`)}>
                                 <ExternalLink size={14} />
@@ -781,8 +904,21 @@ const Storage3DPage = () => {
                 />
                 {!q && (
                   <Typography sx={{ mt: 1.5, fontSize: '0.78rem', color: colors.textMuted, lineHeight: 1.6 }}>
-                    Type to ghost every drawer that does not match. Press <b>Enter</b> to fly to the first hit, or click a drawer in the room.
+                    Type a name, value or code: the best match's cabinet lights up and its drawer slides open by itself.
+                    Other matches are listed below — click one to open its drawer.
                   </Typography>
+                )}
+                {unplacedHit && (
+                  <Alert severity="warning" sx={{ mt: 1.5, '& .MuiAlert-message': { width: '100%' } }}>
+                    <b>{unplacedHit.componentName}</b> is on unit <b>{unplacedHit.rackCode}</b>, but its drawer is not recorded — only the cabinet can be shown.
+                    {writeAccess && (
+                      <Box sx={{ mt: 0.75 }}>
+                        <Button size="small" variant="outlined" color="inherit" startIcon={<MousePointerClick size={14} />} onClick={() => startPlacing(unplacedHit)}>
+                          Choose its drawer
+                        </Button>
+                      </Box>
+                    )}
+                  </Alert>
                 )}
                 {q && (
                   <Box sx={{ mt: 1.5, maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 0.25 }}>
@@ -805,6 +941,13 @@ const Storage3DPage = () => {
                         </Box>
                         <Crosshair className="go" size={15} color={colors.primary} style={{ opacity: 0, transform: 'translateX(-4px)', transition: 'all .15s ease' }} />
                       </Box>
+                      {!c.shelf && writeAccess && (
+                        <Tooltip title="Choose its drawer">
+                          <IconButton size="small" onClick={() => startPlacing(c)} aria-label={`Choose a drawer for ${c.componentName}`}>
+                            <MousePointerClick size={15} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <Tooltip title="Add to pick list">
                         <IconButton size="small" onClick={() => addToPick(c)} aria-label={`Add ${c.componentName} to pick list`} sx={{ mr: 0.5 }}>
                           <ListPlus size={15} />
@@ -872,9 +1015,26 @@ const Storage3DPage = () => {
                   </Typography>
                 )}
                 {totals.unplaced > 0 && (
-                  <Typography sx={{ fontSize: '0.72rem', color: colors.warning }}>
-                    {totals.unplaced} part(s) are on a unit but have no shelf/bin yet.
-                  </Typography>
+                  <Box>
+                    <Typography component="button" type="button" onClick={() => setShowUnplaced((v) => !v)}
+                      sx={{ border: 0, bgcolor: 'transparent', p: 0, cursor: 'pointer', fontSize: '0.72rem', color: colors.warning, textAlign: 'left', textDecoration: 'underline dotted' }}>
+                      {totals.unplaced} part(s) are on a unit but have no shelf/bin yet — {showUnplaced ? 'hide' : 'show them'}
+                    </Typography>
+                    <Collapse in={showUnplaced}>
+                      <Box sx={{ display: 'grid', gap: 0.25, mt: 0.75 }}>
+                        {racks.flatMap((r) => (r.unplaced || []).map((c) => ({ ...c, rackCode: r.code, shelf: null, bin: null }))).map((c) => (
+                          <Box key={`${c.rackCode}-${c.id}`} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Typography noWrap sx={{ flex: 1, fontSize: '0.75rem' }}>
+                              {c.componentName} <Box component="span" sx={{ color: colors.textMuted }}>· {c.rackCode}</Box>
+                            </Typography>
+                            {writeAccess && (
+                              <Button size="small" sx={{ minWidth: 0, py: 0, fontSize: '0.7rem' }} onClick={() => startPlacing(c)}>Choose drawer</Button>
+                            )}
+                          </Box>
+                        ))}
+                      </Box>
+                    </Collapse>
+                  </Box>
                 )}
               </Box>
             )}
@@ -934,6 +1094,49 @@ const Storage3DPage = () => {
         confirmText="Remove"
         onConfirm={removeRack}
         onCancel={() => setToDelete(null)}
+      />
+
+      <ComponentFormDialog
+        open={!!addPart}
+        component={null}
+        initialValues={addPart}
+        categories={categories}
+        canCreateCategory={canAddPart}
+        onCategoryCreated={async () => { try { const res = await getComponentCategories(); setCategories(res.data || []); } catch { /* keep list */ } }}
+        onClose={() => setAddPart(null)}
+        onSaved={(message, saved) => {
+          const where = addPart ? slotCode(addPart.rackNo, addPart.shelfNo, addPart.binNo) : '';
+          setAddPart(null);
+          setToast(`${message}${where ? ` · filed in ${where}` : ''}`);
+          refreshAndShow(saved?.id);
+        }}
+        notify={(m) => setToast(m)}
+      />
+
+      <PlacePartDialog
+        open={!!movePart}
+        slot={movePart?.slot}
+        component={movePart?.component}
+        unplaced={racks.find((r) => r.code === movePart?.slot?.rackCode)?.unplaced || []}
+        onClose={() => setMovePart(null)}
+        onDone={(message, componentId) => {
+          setMovePart(null);
+          cancelPlacing();
+          setToast(message);
+          refreshAndShow(componentId);
+        }}
+      />
+
+      <ReportFaultDialog
+        open={!!faultPart}
+        initial={{ itemType: 'COMPONENT', component: faultPart && { ...faultPart, id: faultPart.id } }}
+        onClose={() => setFaultPart(null)}
+        onDone={(message, fault) => {
+          const id = faultPart?.id;
+          setFaultPart(null);
+          setToast(message);
+          refreshAndShow(fault?.replacementComponentId && fault.replacementComponentId !== id ? fault.replacementComponentId : id);
+        }}
       />
 
       <ConfirmPickDialog open={confirmOpen} lines={confirmLines} onClose={() => setConfirmOpen(false)} onConfirmed={onPickConfirmed} />

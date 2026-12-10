@@ -3,7 +3,8 @@ import {
   Box, Button, Card, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, TextField, MenuItem, Snackbar, Alert, Grid, Tooltip, InputAdornment,
 } from '@mui/material';
-import { Plus, Pencil, Trash2, Filter, X, Cpu, Search, Eye } from 'lucide-react';
+import { Plus, Pencil, Trash2, Filter, X, Cpu, Search, Eye, ShieldAlert, History } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   getEquipment, searchEquipment, createEquipment, updateEquipment, deleteEquipment,
 } from '../api/equipmentApi';
@@ -12,6 +13,7 @@ import { P } from '../auth/permissions';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import EquipmentDetailsDrawer from '../components/equipment/EquipmentDetailsDrawer';
+import ReportFaultDialog from '../components/faults/ReportFaultDialog';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 import { colors } from '../theme/tokens';
@@ -66,6 +68,9 @@ const EquipmentPage = () => {
   const [deleteId, setDeleteId] = useState(null);
   // Row whose details/specifications drawer is open.
   const [detail, setDetail] = useState(null);
+  // Faulty unit: report it (and the unit given instead); it goes to Maintenance.
+  const [faulty, setFaulty] = useState(null);
+  const navigate = useNavigate();
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
 
   const fetchData = useCallback(async () => {
@@ -212,6 +217,10 @@ const EquipmentPage = () => {
         renderActions={(row) => (
           <Box sx={{ display: 'inline-flex', gap: 0.875 }}>
             <Tooltip title="Details & specifications"><IconButton size="small" onClick={() => setDetail(row)}><Eye size={16} /></IconButton></Tooltip>
+            <Tooltip title="Fault history"><IconButton size="small" onClick={() => navigate(`/faults?equipmentId=${row.id}`)}><History size={16} /></IconButton></Tooltip>
+            {writeAccess && (
+              <Tooltip title="Report a fault"><IconButton size="small" sx={{ color: colors.danger }} onClick={() => setFaulty(row)}><ShieldAlert size={16} /></IconButton></Tooltip>
+            )}
             {writeAccess && (
               <>
                 <Tooltip title="Edit"><IconButton size="small" onClick={() => openEdit(row)}><Pencil size={16} /></IconButton></Tooltip>
@@ -273,6 +282,12 @@ const EquipmentPage = () => {
         equipment={detail} open={!!detail} onClose={() => setDetail(null)}
         canEdit={writeAccess} statusOf={equipmentStatus}
         onEdit={(row) => { setDetail(null); openEdit(row); }}
+      />
+
+      <ReportFaultDialog
+        open={!!faulty} initial={{ itemType: 'EQUIPMENT', equipment: faulty }}
+        onClose={() => setFaulty(null)}
+        onDone={(message) => { setFaulty(null); setSnack({ open: true, message, severity: 'success' }); fetchData(); }}
       />
 
       <ConfirmDialog

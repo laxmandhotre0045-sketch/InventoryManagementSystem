@@ -87,6 +87,8 @@ const NotificationBell = () => {
         setCount((c) => Math.max(0, c - 1));
       } catch { /* ignore */ }
     }
+    // A fault report opens itself on the Faults page.
+    if (n.referenceType === 'FAULT' && n.referenceId) { setAnchorEl(null); navigate(`/faults?id=${n.referenceId}`); }
   };
 
   const handleMarkAll = async () => {

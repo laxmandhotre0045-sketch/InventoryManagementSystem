@@ -149,6 +149,17 @@ public class SecurityConfig {
                         .requestMatchers(api + "/projects/**", api + "/project-usage/**")
                                 .hasAuthority(perm(Permission.PROJECTS_EDIT))
 
+                        // ---- Faulty parts & replacements ----------------------------------
+                        // Anyone who sees parts, equipment or reports sees the faults. Reporting
+                        // needs a right that changes stock or equipment; FaultReportService checks
+                        // the exact one (taking a replacement out of stock = stock adjust / projects edit).
+                        .requestMatchers(HttpMethod.GET, api + "/faults", api + "/faults/**")
+                                .hasAnyAuthority(perm(Permission.COMPONENTS_VIEW), perm(Permission.EQUIPMENT_VIEW), perm(Permission.REPORTS_VIEW))
+                        .requestMatchers(HttpMethod.POST, api + "/faults", api + "/faults/**")
+                                .hasAnyAuthority(perm(Permission.STOCK_ADJUST), perm(Permission.PROJECTS_EDIT),
+                                        perm(Permission.COMPONENTS_EDIT), perm(Permission.EQUIPMENT_EDIT))
+                        .requestMatchers(api + "/faults", api + "/faults/**").denyAll()
+
                         // ---- Used components (recording takes parts out of stock) ---------
                         .requestMatchers(HttpMethod.GET, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_VIEW))
                         .requestMatchers(HttpMethod.POST, api + "/used-components/**").hasAuthority(perm(Permission.PROJECTS_EDIT))

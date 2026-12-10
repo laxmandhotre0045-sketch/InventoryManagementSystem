@@ -6,6 +6,8 @@ export const getStorageRacks = () => axiosClient.get('/storage-racks').then((r) 
 export const createStorageRack = (payload) => axiosClient.post('/storage-racks', payload).then((r) => r.data);
 export const updateStorageRack = (id, payload) => axiosClient.put(`/storage-racks/${id}`, payload).then((r) => r.data);
 export const deleteStorageRack = (id) => axiosClient.delete(`/storage-racks/${id}`).then((r) => r.data);
+/** File a component in one drawer: { componentId, rackCode, shelf, bin } (shelf 1 = bottom row). */
+export const placeComponent = (payload) => axiosClient.post('/storage-racks/place', payload).then((r) => r.data);
 
 // ---- layout for the 3D page: requested early, remembered for the session ---------------
 // The Storage 3D route starts the request while the page's code (three.js) is still

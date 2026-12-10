@@ -148,6 +148,34 @@ public class StorageRackService {
         return shelf <= rack.getShelves() && bin <= rack.getBinsPerShelf();
     }
 
+    // ---- filing a part in a drawer (Storage 3D) ----------------------------------------------
+
+    /**
+     * Files a component in one drawer: sets its Rack No to the unit's code and its shelf/bin.
+     * The drawer must exist on that unit (registered row layout, or the size a not-yet-
+     * registered unit is shown with). Nothing else about the component changes; the audit
+     * trail records the move.
+     */
+    public ComponentItem placeComponent(Long componentId, String rackCode, Integer shelf, Integer bin) {
+        String k = key(rackCode);
+        if (k.isEmpty()) throw new IllegalArgumentException("Choose the unit");
+        RackLayoutResponse.Rack rack = getLayout().getRacks().stream()
+                .filter(r -> key(r.getCode()).equals(k)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Unit " + rackCode + " not found"));
+        if (!fits(rack, shelf, bin)) {
+            throw new IllegalArgumentException("Unit " + rack.getCode() + " has no shelf " + shelf + " / bin " + bin);
+        }
+        ComponentItem c = componentRepository.findById(componentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + componentId));
+        if (c.getStatus() == ComponentStatus.ARCHIVED) {
+            throw new IllegalArgumentException(c.getComponentName() + " is deleted (archived): restore it first");
+        }
+        c.setRackNo(rack.getCode());
+        c.setShelfNo(shelf);
+        c.setBinNo(bin);
+        return componentRepository.save(c);
+    }
+
     // ---- layout --------------------------------------------------------------------------
 
     @Transactional(readOnly = true)

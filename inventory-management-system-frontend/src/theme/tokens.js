@@ -97,5 +97,9 @@ export const statusPalette = {
   cancelled: { label: 'Cancelled', fg: colors.textSecondary, bg: '#F2F1EE' },
   stock_in: { label: 'Stock In', fg: colors.success, bg: colors.successSoft },
   stock_out: { label: 'Stock Out', fg: colors.warning, bg: colors.warningSoft },
+  // Fault reports (own keys so other 'Open'/'Closed' badges keep their colours).
+  fault_open: { label: 'Open', fg: colors.danger, bg: colors.dangerSoft },
+  fault_replaced: { label: 'Replaced', fg: colors.warning, bg: colors.warningSoft },
+  fault_closed: { label: 'Closed', fg: colors.success, bg: colors.successSoft },
   default: { label: '', fg: colors.textSecondary, bg: '#F2F1EE' },
 };
