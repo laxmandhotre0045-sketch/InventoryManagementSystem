@@ -7,3 +7,6 @@ import axiosClient from './axiosClient';
  */
 export const getInventoryActivity = (params) =>
   axiosClient.get('/reports/inventory-activity', { params }).then((r) => r.data);
+
+/** Valuation, flow trend, ABC classes, dead stock and spend over the last `days` days. */
+export const getAnalytics = (days = 90) => axiosClient.get('/reports/analytics', { params: { days } }).then((r) => r.data);

@@ -12,7 +12,8 @@ import { getComponentCategories } from '../api/componentCategoryApi';
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
 import { displayName } from '../utils/displayName';
-import { MetricCard, ChartCard, StatusBadge, EmptyState } from '../components/ui';
+import { MetricCard, ChartCard, StatusBadge, EmptyState, AnimatedNumber } from '../components/ui';
+import InsightsRow from '../components/dashboard/InsightsRow';
 import { colors } from '../theme/tokens';
 
 import { formatCurrency as currency } from '../utils/currency';
@@ -286,7 +287,7 @@ const DashboardPage = () => {
   const metrics = [
     {
       title: 'Total Stock Value',
-      value: currency(summary?.totalInventoryValue),
+      value: <AnimatedNumber value={summary?.totalInventoryValue} format={currency} />,
       icon: DollarSign,
       tone: 'success',
       // An unpriced component contributes nothing, so say so rather than let the
@@ -296,9 +297,9 @@ const DashboardPage = () => {
         : 'Every component is priced',
       tip: 'On-hand quantity × the unit price set on each component',
     },
-    { title: 'Total Components', value: num(totalComponents), icon: CircuitBoard, tone: 'info', caption: `${num(healthy)} within healthy levels`, tip: 'Active components in the catalogue' },
-    { title: 'Low Stock Items', value: num(low), icon: AlertTriangle, tone: 'warning', caption: 'At or below reorder point', tip: 'Quantity is at or below the minimum level' },
-    { title: 'Active Projects', value: num(summary?.activeProjects), icon: FolderKanban, tone: 'purple', caption: 'Currently in progress', tip: 'Projects with status ACTIVE' },
+    { title: 'Total Components', value: <AnimatedNumber value={totalComponents} />, icon: CircuitBoard, tone: 'info', caption: `${num(healthy)} within healthy levels`, tip: 'Active components in the catalogue' },
+    { title: 'Low Stock Items', value: <AnimatedNumber value={low} />, icon: AlertTriangle, tone: 'warning', caption: 'At or below reorder point', tip: 'Quantity is at or below the minimum level' },
+    { title: 'Active Projects', value: <AnimatedNumber value={summary?.activeProjects} />, icon: FolderKanban, tone: 'purple', caption: 'Currently in progress', tip: 'Projects with status ACTIVE' },
   ];
 
   const firstName = displayName(username, email);
@@ -374,6 +375,9 @@ const DashboardPage = () => {
           </Grid>
         ))}
       </Grid>
+
+      {/* Live insights: stock flow, ABC split, action centre */}
+      <InsightsRow />
 
       {/* Stock by category + low stock alerts */}
       <Grid container spacing={2} sx={{ mb: 2 }}>
