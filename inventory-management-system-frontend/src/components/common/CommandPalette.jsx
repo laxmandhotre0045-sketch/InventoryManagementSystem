@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
   BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
   BookOpenCheck, ScrollText, MapPinned,
-  ClipboardList, Sparkles, ShieldAlert,
+  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -37,6 +37,7 @@ const PAGES = [
   { path: '/locations', title: 'Locations', icon: MapPinned, keywords: 'warehouse store branch lab van transfer move stock where', perm: P.COMPONENTS_VIEW },
   { path: '/stock-ledger', title: 'Stock Ledger', icon: BookOpenCheck, keywords: 'movements history balance adjust count valuation opening closing', perm: P.COMPONENTS_VIEW },
   { path: '/faults', title: 'Faults & Replacements', icon: ShieldAlert, keywords: 'faulty broken defective damaged replace replacement swap scrap repair rma', perm: [P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW] },
+  { path: '/stock-counts', title: 'Stock Counts', icon: ClipboardCheck, keywords: 'stock take stocktake cycle count physical inventory audit variance', perm: P.COMPONENTS_VIEW },
   { path: '/audit-log', title: 'Audit Log', icon: ScrollText, keywords: 'history who changed deleted activity trail', perm: P.AUDIT_VIEW },
   { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', perm: P.PROJECTS_VIEW },
   { path: '/reorder', title: 'Reorder Planner', icon: Sparkles, keywords: 'reorder low stock forecast run out min max what to buy', perm: P.COMPONENTS_VIEW },

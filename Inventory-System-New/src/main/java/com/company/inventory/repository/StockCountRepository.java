@@ -1,0 +1,16 @@
+package com.company.inventory.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import com.company.inventory.entity.StockCount;
+
+public interface StockCountRepository extends JpaRepository<StockCount, Long> {
+
+    @Query("SELECT COALESCE(MAX(s.seq), 0) FROM StockCount s")
+    int maxSeq();
+
+    List<StockCount> findAllByOrderByIdDesc();
+}
