@@ -35,6 +35,8 @@ const StockLedgerPage = lazy(() => import('../pages/StockLedgerPage'));
 const AuditLogPage = lazy(() => import('../pages/AuditLogPage'));
 const LocationsPage = lazy(() => import('../pages/LocationsPage'));
 const PurchaseOrdersPage = lazy(() => import('../pages/PurchaseOrdersPage'));
+const StockCountsPage = lazy(() => import('../pages/StockCountsPage'));
+const StockCountPage = lazy(() => import('../pages/StockCountPage'));
 const ReorderPlannerPage = lazy(() => import('../pages/ReorderPlannerPage'));
 const FaultsPage = lazy(() => import('../pages/FaultsPage'));
 
@@ -173,6 +175,14 @@ const AppRoutes = () => {
         <Route
           path="locations"
           element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><LocationsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="stock-counts"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><StockCountsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="stock-counts/:id"
+          element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><StockCountPage /></Suspense></RoleRoute>}
         />
         <Route
           path="purchase-orders"

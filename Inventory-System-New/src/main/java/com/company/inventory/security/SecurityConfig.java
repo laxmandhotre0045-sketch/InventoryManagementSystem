@@ -128,6 +128,9 @@ public class SecurityConfig {
                         .requestMatchers(api + "/scan", api + "/scan/**").denyAll()
                         // Locations (F11): everyone who sees parts sees where they are; moving stock
                         // between them is a stock adjustment; creating/editing them is storage setup.
+                        // ---- Stock counts (F16) ----------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/stock-counts", api + "/stock-counts/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/stock-counts", api + "/stock-counts/**").hasAuthority(perm(Permission.STOCK_ADJUST))
                         // ---- Purchase orders (F21) and reorder planner (F15) ------------------
                         .requestMatchers(HttpMethod.GET, api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_VIEW))
                         .requestMatchers(HttpMethod.POST, api + "/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))

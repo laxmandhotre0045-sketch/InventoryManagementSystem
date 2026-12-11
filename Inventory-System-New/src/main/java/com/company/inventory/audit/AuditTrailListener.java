@@ -71,6 +71,7 @@ public class AuditTrailListener implements PostInsertEventListener, PostUpdateEv
             Map.entry("ComponentItem", "COMPONENT"),
             Map.entry("Warehouse", "LOCATION"),
             Map.entry("PurchaseOrder", "PURCHASE_ORDER"),
+            Map.entry("StockCount", "STOCK_COUNT"),
             Map.entry("ComponentCategory", "CATEGORY"),
             Map.entry("AccessRole", "ROLE"),
             Map.entry("AppSetting", "SETTING"));
