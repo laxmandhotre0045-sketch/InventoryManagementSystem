@@ -23,6 +23,7 @@ const CAT_COLORS = ['#3466B5', '#3C8C6A', '#C08536', '#6B5CA5', '#C1524A', '#2E8
 const REASON_LABEL = {
   PICK: 'Picked', PROJECT_ISSUE: 'Issued to project', USED: 'Used', MANUAL_OUT: 'Manual stock-out',
   ADJUST_DAMAGED: 'Damaged', ADJUST_COUNT: 'Count correction', ADJUST_LOST: 'Lost', OTHER: 'Other',
+  SCRAP: 'Scrapped', RETURN_SUPPLIER: 'Returned to supplier', REPLACEMENT: 'Replacement',
 };
 
 const rise = keyframes`from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; }`;

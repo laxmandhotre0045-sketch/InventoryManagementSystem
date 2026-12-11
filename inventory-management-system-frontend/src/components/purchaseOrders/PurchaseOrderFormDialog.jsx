@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Autocomplete, Box, Grid, IconButton,
-  Typography, Alert, MenuItem, Table, TableHead, TableRow, TableCell, TableBody, Tooltip, CircularProgress,
+  Alert, MenuItem, Table, TableHead, TableRow, TableCell, TableBody, Tooltip,
 } from '@mui/material';
 import { Plus, Trash2, ClipboardList } from 'lucide-react';
-import { getComponents } from '../../api/componentApi';
+import PartPicker from '../common/PartPicker';
 import { getLocations } from '../../api/warehouseApi';
 import { createPurchaseOrder, getSupplierList, updatePurchaseOrder } from '../../api/purchaseOrderApi';
 import { formatCurrency } from '../../utils/currency';
@@ -17,58 +17,6 @@ const blankLine = () => ({ key: ++keySeq, component: null, quantity: 1, unitPric
 const lineAmount = (l) => {
   const base = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
   return base + (base * (Number(l.taxPercent) || 0)) / 100;
-};
-
-/** Part picker that searches as you type. */
-const PartPicker = ({ value, onChange, exclude }) => {
-  const [input, setInput] = useState('');
-  const [options, setOptions] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const res = await getComponents({ keyword: input, page: 0, size: 20, sortBy: 'componentName', sortDir: 'asc' });
-        if (live) setOptions(res?.data?.content || []);
-      } catch {
-        if (live) setOptions([]);
-      } finally {
-        if (live) setLoading(false);
-      }
-    }, 250);
-    return () => { live = false; clearTimeout(t); };
-  }, [input]);
-
-  return (
-    <Autocomplete
-      size="small"
-      value={value}
-      options={options}
-      loading={loading}
-      filterOptions={(x) => x.filter((o) => !exclude.includes(o.id) || o.id === value?.id)}
-      getOptionLabel={(o) => (o ? `${o.componentName}${o.itemCode ? ` (${o.itemCode})` : ''}` : '')}
-      isOptionEqualToValue={(a, b) => a.id === b.id}
-      onInputChange={(_, v, reason) => reason === 'input' && setInput(v)}
-      onChange={(_, v) => onChange(v)}
-      renderOption={(props, o) => (
-        <li {...props} key={o.id}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 550 }}>{o.componentName}</Typography>
-            <Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted }}>
-              {o.itemCode} · on hand {o.quantity} · min {o.minimumQuantity ?? 0}
-            </Typography>
-          </Box>
-        </li>
-      )}
-      renderInput={(params) => (
-        <TextField {...params} placeholder="Search part…" InputProps={{ ...params.InputProps,
-          endAdornment: <>{loading ? <CircularProgress size={14} /> : null}{params.InputProps.endAdornment}</> }} />
-      )}
-      sx={{ minWidth: 240 }}
-    />
-  );
 };
 
 /**

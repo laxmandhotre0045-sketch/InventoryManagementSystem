@@ -14,7 +14,7 @@ const ProgressRing = ({ value, size = 64, stroke = 7, color = colors.primary, la
           style={{ transition: 'stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)' }} />
       </svg>
       <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
-        <Typography sx={{ fontSize: size > 80 ? '1.25rem' : '0.8125rem', fontWeight: 700 }}>{label ?? `${Math.round(Number(value) || 0)}%`}</Typography>
+        <Typography sx={{ fontSize: size > 80 ? '1.25rem' : size < 56 ? '0.6875rem' : '0.8125rem', fontWeight: 700 }}>{label ?? `${Math.round(Number(value) || 0)}%`}</Typography>
       </Box>
     </Box>
   );
