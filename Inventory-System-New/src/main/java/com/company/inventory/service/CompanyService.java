@@ -73,7 +73,14 @@ public class CompanyService {
                 .name(c.getName())
                 .createdAt(c.getCreatedAt())
                 .userCount(userRepository.countByCompanyId(id))
+                .industry(c.getIndustry())
+                .onboarded(c.getOnboardedAt() != null)
                 .build();
+    }
+
+    /** True once the company finished or skipped the setup wizard. */
+    public boolean isOnboarded(Long companyId) {
+        return companyId == null || companyRepository.findById(companyId).map(c -> c.getOnboardedAt() != null).orElse(true);
     }
 
     public String nameOf(Long companyId) {
