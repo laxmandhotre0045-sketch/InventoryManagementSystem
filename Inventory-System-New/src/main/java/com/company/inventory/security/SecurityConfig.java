@@ -131,6 +131,8 @@ public class SecurityConfig {
                         // ---- Stock counts (F16) ----------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/stock-counts", api + "/stock-counts/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/stock-counts", api + "/stock-counts/**").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(HttpMethod.GET, api + "/stock-returns", api + "/stock-returns/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/stock-returns", api + "/stock-returns/**").hasAuthority(perm(Permission.STOCK_ADJUST))
                         // ---- Purchase orders (F21) and reorder planner (F15) ------------------
                         .requestMatchers(HttpMethod.GET, api + "/purchase-orders", api + "/purchase-orders/**").hasAuthority(perm(Permission.PURCHASES_VIEW))
                         .requestMatchers(HttpMethod.POST, api + "/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))

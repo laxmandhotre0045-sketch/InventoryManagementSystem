@@ -33,6 +33,7 @@ const REASON_COLORS = {
   MANUAL_IN: 'success', PURCHASE_REMOVED: 'warning', PROJECT_ISSUE: 'info', PICK: 'info', USED: 'info',
   MANUAL_OUT: 'info', EDIT: 'warning', ADJUST_COUNT: 'warning', ADJUST_DAMAGED: 'error', ADJUST_LOST: 'error',
   ADJUST_FOUND: 'success', ADJUST_EXPIRED: 'error', ADJUST_OTHER: 'warning', TRANSFER_IN: 'secondary', TRANSFER_OUT: 'secondary',
+  RETURN_SUPPLIER: 'warning', RETURN_REPLACEMENT: 'success', RETURN_REJECTED: 'success', SCRAP: 'error', REPLACEMENT: 'info',
 };
 
 const errorText = (err, fallback) => {

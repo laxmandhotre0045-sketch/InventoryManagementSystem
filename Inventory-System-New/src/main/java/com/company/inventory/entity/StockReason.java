@@ -20,6 +20,12 @@ public enum StockReason {
     USED("Used / consumed", false),
     /** Taken to replace a part that turned out faulty (see FaultReport). */
     REPLACEMENT("Replacement for a faulty part", false),
+    /** Sent back to the supplier (see StockReturn). */
+    RETURN_SUPPLIER("Returned to supplier", false),
+    /** Replacement parts the supplier sent for a return. */
+    RETURN_REPLACEMENT("Replacement from supplier", false),
+    /** The supplier refused a return and sent the same parts back. */
+    RETURN_REJECTED("Return rejected, back in stock", false),
     MANUAL_IN("Stock in", false),
     MANUAL_OUT("Stock out", false),
     TRANSFER_IN("Transfer in", false),
@@ -30,7 +36,9 @@ public enum StockReason {
     ADJUST_LOST("Lost / missing", true),
     ADJUST_FOUND("Found", true),
     ADJUST_EXPIRED("Expired", true),
-    ADJUST_OTHER("Other adjustment", true);
+    ADJUST_OTHER("Other adjustment", true),
+    /** Written off on a scrap document (see StockReturn). */
+    SCRAP("Scrapped / written off", true);
 
     private final String label;
     private final boolean adjustment;

@@ -5,6 +5,7 @@ import {
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
   ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText, MapPinned, ClipboardList, Sparkles, ClipboardCheck, ShieldAlert,
+  Undo2,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -26,6 +27,7 @@ const menuItems = [
   { label: 'Locations', path: '/locations', icon: MapPinned, perm: P.COMPONENTS_VIEW },
   { label: 'Stock Ledger', path: '/stock-ledger', icon: BookOpenCheck, perm: P.COMPONENTS_VIEW },
   { label: 'Stock Counts', path: '/stock-counts', icon: ClipboardCheck, perm: P.COMPONENTS_VIEW },
+  { label: 'Returns & Scrap', path: '/returns', icon: Undo2, perm: P.COMPONENTS_VIEW },
   { label: 'Faults & Replacements', path: '/faults', icon: ShieldAlert, perm: [P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW] },
   { label: 'Projects', path: '/projects', icon: FolderKanban, perm: P.PROJECTS_VIEW },
   { label: 'Reorder Planner', path: '/reorder', icon: Sparkles, perm: P.COMPONENTS_VIEW },
