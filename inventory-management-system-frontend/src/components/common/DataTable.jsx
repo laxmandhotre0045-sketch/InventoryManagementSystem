@@ -151,7 +151,7 @@ const DataTable = ({
                 <TableRow
                   key={row[rowKey] ?? idx}
                   hover
-                  sx={{ '&:nth-of-type(even)': { bgcolor: '#FCFBFA' }, '&:hover': { bgcolor: '#F3F4F6' } }}
+                  sx={{ '&:nth-of-type(even)': { bgcolor: colors.rowHover }, '&:hover': { bgcolor: colors.hover } }}
                 >
                   {columns.map((col) => (
                     <TableCell key={col.field} align={col.align || 'left'}>

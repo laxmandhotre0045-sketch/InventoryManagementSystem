@@ -429,7 +429,7 @@ const InvoiceUploadDialog = ({ open, onClose, components, onCreated, projectId, 
         ) : (
           <Grid container sx={{ height: '100%' }}>
             {/* Invoice preview */}
-            <Grid item xs={12} md={5} sx={{ borderRight: { md: `1px solid ${colors.border}` }, bgcolor: '#F4F3F1', display: 'flex', flexDirection: 'column' }}>
+            <Grid item xs={12} md={5} sx={{ borderRight: { md: `1px solid ${colors.border}` }, bgcolor: colors.canvas, display: 'flex', flexDirection: 'column' }}>
               <Box sx={{ px: 2, py: 1.25, display: 'flex', alignItems: 'center', gap: 1 }}>
                 <FileText size={17} color={colors.textSecondary} />
                 <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, flexGrow: 1 }} noWrap>

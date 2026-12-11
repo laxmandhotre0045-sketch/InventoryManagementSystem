@@ -4,8 +4,9 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine, Moon, Sun,
 } from 'lucide-react';
+import { useColorMode } from '../../theme/ColorModeContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { roleLabel } from '../../utils/roleUtils';
@@ -41,6 +42,7 @@ const Navbar = ({
   paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
 }) => {
   const { email, role, roleName, logout, companyName, can } = useAuth();
+  const { mode, toggle: toggleMode } = useColorMode();
   const location = useLocation();
   const navigate = useNavigate();
   const theme = useTheme();
@@ -116,7 +118,7 @@ const Navbar = ({
       sx={{
         width: { md: `calc(100% - ${sidebarWidth}px)` },
         ml: { md: `${sidebarWidth}px` },
-        bgcolor: 'rgba(255,255,255,0.85)',
+        bgcolor: colors.overlay,
         backdropFilter: 'blur(8px)',
         color: colors.textPrimary,
         borderBottom: `1px solid ${colors.border}`,
@@ -188,6 +190,16 @@ const Navbar = ({
           onShowShortcuts={onShowShortcuts}
         />
 
+        {/* Light / dark mode — the new mode grows out of this button */}
+        <Tooltip title={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+          <IconButton onClick={toggleMode} aria-label="Toggle dark mode"
+            sx={{
+              color: mode === 'dark' ? colors.accent : colors.textSecondary, '&:hover': { bgcolor: colors.hover },
+              '& svg': { transition: 'transform .5s cubic-bezier(.4,0,.2,1)' }, '&:hover svg': { transform: 'rotate(40deg) scale(1.1)' },
+            }}>
+            {mode === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+          </IconButton>
+        </Tooltip>
         {/* Scan — camera or scanner: look up, receive or issue parts */}
         {can(P.COMPONENTS_VIEW) && (
           <Tooltip title="Scan a barcode or QR — look up, receive or issue parts">

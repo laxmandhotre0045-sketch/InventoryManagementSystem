@@ -159,7 +159,7 @@ const ProjectDetailsDrawer = ({ projectId, open, onClose, onEdit, onAssignCompon
               )}
               <Chip
                 size="small" icon={<Hash size={11} />} label={`ID ${project.id}`}
-                sx={{ bgcolor: '#F2F1EE', color: colors.textSecondary, fontWeight: 600, '& .MuiChip-icon': { color: colors.textMuted } }}
+                sx={{ bgcolor: colors.hover, color: colors.textSecondary, fontWeight: 600, '& .MuiChip-icon': { color: colors.textMuted } }}
               />
             </Box>
 
@@ -211,7 +211,7 @@ const ProjectDetailsDrawer = ({ projectId, open, onClose, onEdit, onAssignCompon
                       key={name} size="small"
                       avatar={<Avatar sx={{ bgcolor: colors.primarySoft, color: colors.primary, fontSize: '0.5625rem', fontWeight: 700 }}>{name.charAt(0).toUpperCase()}</Avatar>}
                       label={name}
-                      sx={{ bgcolor: '#F5F4F1', color: colors.textPrimary, fontWeight: 500 }}
+                      sx={{ bgcolor: colors.hover, color: colors.textPrimary, fontWeight: 500 }}
                     />
                   ))}
                 </Box>

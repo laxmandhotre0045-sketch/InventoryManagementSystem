@@ -33,7 +33,7 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
 import { formatCurrency } from '../utils/currency';
-import { colors, shadows } from '../theme/tokens';
+import { colors, shadows, fade } from '../theme/tokens';
 
 const MODES = [
   { id: 'real', label: 'Realistic', icon: Eye, hint: 'Clear drawers with their labels, like the real cabinets' },
@@ -794,7 +794,7 @@ const Storage3DPage = () => {
           {/* Selected drawer */}
           <Collapse in={!!selected} unmountOnExit>
             {selected && (
-              <Box sx={{ p: 2, borderRadius: 3, border: `1px solid ${colors.accent}55`, bgcolor: colors.paper, boxShadow: '0 12px 28px -16px rgba(224,138,34,0.55)' }}>
+              <Box sx={{ p: 2, borderRadius: 3, border: `1px solid ${fade(colors.accent, 0.33)}`, bgcolor: colors.paper, boxShadow: '0 12px 28px -16px rgba(224,138,34,0.55)' }}>
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1, mb: 1 }}>
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: '0.7rem', fontWeight: 600, color: colors.accent, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Open drawer</Typography>

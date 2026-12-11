@@ -14,7 +14,7 @@ import { P } from '../auth/permissions';
 import { displayName } from '../utils/displayName';
 import { MetricCard, ChartCard, StatusBadge, EmptyState, AnimatedNumber } from '../components/ui';
 import InsightsRow from '../components/dashboard/InsightsRow';
-import { colors } from '../theme/tokens';
+import { colors, fade } from '../theme/tokens';
 
 import { formatCurrency as currency } from '../utils/currency';
 import { downloadCsv } from '../utils/csv';
@@ -116,13 +116,13 @@ const completionOf = (p) => {
 // Panels read as frosted glass lifted off a softly lit backdrop: near-white, a hairline
 // white rim, and a faint cool glow underneath instead of a grey drop shadow.
 const brightPanelSx = {
-  background: 'linear-gradient(180deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.88) 100%)',
+  background: `linear-gradient(180deg, ${colors.paper} 0%, ${fade(colors.paper, 0.9)} 100%)`,
   backdropFilter: 'blur(8px)',
-  border: '1px solid rgba(255,255,255,0.95)',
-  boxShadow: '0 1px 0 rgba(255,255,255,1) inset, 0 0 0 1px rgba(34,73,127,0.06), 0 16px 40px -22px rgba(44,92,158,0.35)',
+  border: `1px solid ${colors.border}`,
+  boxShadow: `0 1px 0 ${colors.glass} inset, 0 0 0 1px rgba(34,73,127,0.06), 0 16px 40px -22px rgba(44,92,158,0.35)`,
   transition: 'box-shadow .25s ease',
   '&:hover': {
-    boxShadow: '0 1px 0 rgba(255,255,255,1) inset, 0 0 0 1px rgba(34,73,127,0.08), 0 22px 48px -22px rgba(44,92,158,0.45)',
+    boxShadow: `0 1px 0 ${colors.glass} inset, 0 0 0 1px rgba(34,73,127,0.08), 0 22px 48px -22px rgba(44,92,158,0.45)`,
   },
 };
 
@@ -139,9 +139,11 @@ const lightBackdropSx = {
       'radial-gradient(900px 420px at 0% 0%, rgba(147,197,253,0.38), transparent 60%)',
       'radial-gradient(700px 380px at 100% 0%, rgba(253,224,171,0.45), transparent 60%)',
       'radial-gradient(800px 420px at 55% 85%, rgba(167,243,208,0.30), transparent 65%)',
-      'linear-gradient(180deg, #FFFFFF 0%, #FAFBFD 100%)',
+      `linear-gradient(180deg, ${colors.paper} 0%, ${colors.canvas} 100%)`,
     ].join(', '),
   },
+  // In dark mode the light pools become a faint aurora.
+  '[data-theme="dark"] &::before': { opacity: 0.32 },
 };
 
 // A glowing fill for progress bars, in the bar's own colour.
@@ -149,7 +151,7 @@ const glowBar = (color) => ({
   borderRadius: 999,
   bgcolor: color,
   backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 60%)',
-  boxShadow: `0 0 10px ${color}66`,
+  boxShadow: `0 0 10px ${fade(color, 0.4)}`,
 });
 
 const DashboardPage = () => {
@@ -396,7 +398,7 @@ const DashboardPage = () => {
                 <Tooltip key={d.name} title={`${num(d.value)} component${d.value === 1 ? '' : 's'} ${d.name === 'In stock' ? 'above their reorder point' : d.name === 'Low' ? 'at or below their reorder point' : 'with no stock'}`}>
                   <Box sx={{
                     display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: 999,
-                    bgcolor: `${d.color}14`, border: `1px solid ${d.color}2E`,
+                    bgcolor: `${fade(d.color, 0.08)}`, border: `1px solid ${fade(d.color, 0.18)}`,
                   }}>
                     <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: d.color, boxShadow: `0 0 6px ${d.color}` }} />
                     <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary }}>{d.name}</Typography>

@@ -86,7 +86,7 @@ const ModuleSelectionPage = () => {
                   boxShadow: shadows.card,
                   transition: 'transform .22s cubic-bezier(.4,0,.2,1), box-shadow .22s ease, border-color .22s ease',
                   ...(locked
-                    ? { bgcolor: '#FBFAF8' }
+                    ? { bgcolor: colors.hover }
                     : {
                         '&:hover': { transform: 'translateY(-4px)', boxShadow: shadows.cardHover, borderColor: m.accent },
                         '&:hover .go': { gap: 1.25, color: m.accent },
@@ -110,7 +110,7 @@ const ModuleSelectionPage = () => {
                       size="small"
                       icon={<Lock size={13} />}
                       label="No access"
-                      sx={{ bgcolor: '#F2F1EE', color: colors.textSecondary, fontWeight: 600, '& .MuiChip-icon': { color: colors.textSecondary } }}
+                      sx={{ bgcolor: colors.hover, color: colors.textSecondary, fontWeight: 600, '& .MuiChip-icon': { color: colors.textSecondary } }}
                     />
                   )}
                 </Box>

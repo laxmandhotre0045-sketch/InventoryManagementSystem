@@ -1,18 +1,24 @@
 import { createTheme } from '@mui/material/styles';
-import { colors, radii, shadows } from './tokens';
+import { colors, darkColors, lightColors, radii, shadows } from './tokens';
 
-const theme = createTheme({
+/** Builds the MUI theme for 'light' or 'dark'. Palette uses real colours (MUI does colour
+ * maths on them); component styles use the CSS-variable tokens, which follow the mode. */
+export const buildTheme = (mode = 'light') => {
+  const raw = mode === 'dark' ? darkColors : lightColors;
+  const dark = mode === 'dark';
+  return createTheme({
   palette: {
-    mode: 'light',
-    primary: { main: colors.primary, light: '#4A6DA3', dark: colors.primaryHover, contrastText: '#FFFFFF' },
-    secondary: { main: colors.success, light: '#5AA588', dark: '#2E7357', contrastText: '#FFFFFF' },
-    error: { main: colors.danger, light: '#D47A72', dark: '#A5423B' },
-    warning: { main: colors.warning, light: '#D3A05B', dark: '#A06E2B' },
-    info: { main: colors.info, light: '#4A6DA3', dark: colors.primaryHover },
-    success: { main: colors.success, light: '#5AA588', dark: '#2E7357' },
-    background: { default: colors.canvas, paper: colors.paper },
-    text: { primary: colors.textPrimary, secondary: colors.textSecondary, disabled: colors.textMuted },
-    divider: colors.border,
+    mode,
+    primary: { main: raw.primary, light: dark ? '#8AB0EA' : '#4A6DA3', dark: raw.primaryHover, contrastText: '#FFFFFF' },
+    secondary: { main: raw.success, light: '#5AA588', dark: '#2E7357', contrastText: '#FFFFFF' },
+    error: { main: raw.danger, light: '#D47A72', dark: '#A5423B' },
+    warning: { main: raw.warning, light: '#D3A05B', dark: '#A06E2B' },
+    info: { main: raw.info, light: '#4A6DA3', dark: raw.primaryHover },
+    success: { main: raw.success, light: '#5AA588', dark: '#2E7357', contrastText: '#FFFFFF' },
+    background: { default: raw.canvas, paper: raw.paper },
+    text: { primary: raw.textPrimary, secondary: raw.textSecondary, disabled: raw.textMuted },
+    divider: raw.border,
+    ...(dark ? { action: { hover: 'rgba(255,255,255,0.05)', selected: 'rgba(91,143,222,0.16)' } } : {}),
     grey: {
       50: '#F9FAFB', 100: '#F3F4F6', 200: '#E5E7EB', 300: '#D1D5DB',
       400: '#9CA3AF', 500: '#6B7280', 600: '#4B5563', 700: '#374151',
@@ -71,6 +77,7 @@ const theme = createTheme({
           fontSize: '16px',
         },
         body: {
+          transition: 'background-color .3s ease, color .3s ease',
           backgroundColor: colors.canvas,
           color: colors.textPrimary,
           scrollBehavior: 'smooth',
@@ -79,9 +86,9 @@ const theme = createTheme({
         '*::-webkit-scrollbar': { width: 10, height: 10 },
         '*::-webkit-scrollbar-track': { background: 'transparent' },
         '*::-webkit-scrollbar-thumb': {
-          background: '#D1D5DB', borderRadius: 8, border: '2px solid transparent', backgroundClip: 'content-box',
+          background: colors.borderStrong, borderRadius: 8, border: '2px solid transparent', backgroundClip: 'content-box',
         },
-        '*::-webkit-scrollbar-thumb:hover': { background: '#9CA3AF', backgroundClip: 'content-box' },
+        '*::-webkit-scrollbar-thumb:hover': { background: colors.textMuted, backgroundClip: 'content-box' },
       },
     },
 
@@ -103,7 +110,7 @@ const theme = createTheme({
         containedPrimary: {
           '&:hover': { backgroundColor: colors.primaryHover, boxShadow: '0 4px 12px rgba(34,73,127,0.20)', transform: 'translateY(-1px)' },
         },
-        outlined: { borderColor: colors.border, '&:hover': { backgroundColor: colors.hover, borderColor: '#D1D5DB', transform: 'translateY(-1px)' } },
+        outlined: { borderColor: colors.border, '&:hover': { backgroundColor: colors.hover, borderColor: colors.borderStrong, transform: 'translateY(-1px)' } },
         sizeLarge: { padding: '9px 20px', fontSize: '0.9375rem', minHeight: 42 },
         sizeSmall: { padding: '4px 10px', fontSize: '0.8125rem', minHeight: 30 },
       },
@@ -143,7 +150,7 @@ const theme = createTheme({
           backgroundColor: colors.paper,
           transition: 'box-shadow .18s ease, border-color .18s ease',
           '& fieldset': { borderColor: colors.border },
-          '&:hover fieldset': { borderColor: '#D1D5DB' },
+          '&:hover fieldset': { borderColor: colors.borderStrong },
           '&.Mui-focused fieldset': { borderColor: colors.primary, borderWidth: 1 },
           '&.Mui-focused': { boxShadow: `0 0 0 3px ${colors.primarySoft}` },
         },
@@ -183,7 +190,7 @@ const theme = createTheme({
           fontSize: '0.6875rem',
           letterSpacing: '0.05em',
           textTransform: 'uppercase',
-          backgroundColor: '#F5F4F1',
+          backgroundColor: colors.tableHead,
           color: colors.textSecondary,
           padding: '9px 16px',
           whiteSpace: 'nowrap',
@@ -196,7 +203,7 @@ const theme = createTheme({
         root: {
           transition: 'background-color .15s ease',
           '&:last-child td': { borderBottom: 0 },
-          '&:hover': { backgroundColor: '#FAF9F7' },
+          '&:hover': { backgroundColor: colors.rowHover },
         },
       },
     },
@@ -263,6 +270,7 @@ const theme = createTheme({
       styleOverrides: { root: { borderRadius: 999, height: 6, backgroundColor: colors.hover } },
     },
   },
-});
+  });
+};
 
-export default theme;
+export default buildTheme('light');

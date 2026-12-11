@@ -8,7 +8,7 @@ import { P } from '../../auth/permissions';
 import ReportFaultDialog from '../faults/ReportFaultDialog';
 import { ChartCard, StatusBadge } from '../ui';
 import { formatCurrency } from '../../utils/currency';
-import { colors } from '../../theme/tokens';
+import { colors, fade } from '../../theme/tokens';
 
 const ago = (iso) => {
   if (!iso) return '';
@@ -22,7 +22,7 @@ const ago = (iso) => {
 };
 
 const Stat = ({ value, label, color }) => (
-  <Box sx={{ px: 1.5, py: 1, borderRadius: 2, bgcolor: `${color}12`, minWidth: 0 }}>
+  <Box sx={{ px: 1.5, py: 1, borderRadius: 2, bgcolor: `${fade(color, 0.07)}`, minWidth: 0 }}>
     <Typography sx={{ fontSize: '1.25rem', fontWeight: 800, color, lineHeight: 1.2 }}>{value}</Typography>
     <Typography sx={{ fontSize: '0.7rem', color: colors.textSecondary }}>{label}</Typography>
   </Box>

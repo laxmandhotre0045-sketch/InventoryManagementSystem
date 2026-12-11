@@ -1,6 +1,6 @@
 import { Card, Box, Typography, Skeleton } from '@mui/material';
 import { TrendingUp, TrendingDown } from 'lucide-react';
-import { colors, tints } from '../../theme/tokens';
+import { colors, tints, fade } from '../../theme/tokens';
 
 const toneMap = {
   primary: tints.blue,
@@ -9,11 +9,11 @@ const toneMap = {
   warning: tints.orange,
   danger: tints.red,
   purple: tints.purple,
-  neutral: { bg: '#F6F5F2', border: colors.border, fg: colors.textSecondary, chip: '#FFFFFF' },
+  neutral: { bg: colors.hover, border: colors.border, fg: colors.textSecondary, chip: colors.paper },
 };
 
 // Hex colour with an alpha channel appended, for tinted glows (#2C5C9E -> #2C5C9E40).
-const alpha = (hex, a) => `${hex}${Math.round(a * 255).toString(16).padStart(2, '0')}`;
+const alpha = fade;
 
 /**
  * The "bright" variant: a luminous card that catches the light. Opt-in through `glow`,
@@ -27,13 +27,13 @@ const glowSx = (t) => ({
   p: { xs: 1.75, sm: 2.25 },
   position: 'relative',
   overflow: 'hidden',
-  background: `linear-gradient(145deg, #FFFFFF 0%, ${t.bg} 55%, ${t.chip} 100%)`,
+  background: `linear-gradient(145deg, ${colors.paper} 0%, ${t.bg} 55%, ${t.chip} 100%)`,
   border: `1px solid ${alpha(t.fg, 0.16)}`,
-  boxShadow: `0 1px 0 rgba(255,255,255,0.9) inset, 0 10px 28px -14px ${alpha(t.fg, 0.45)}`,
+  boxShadow: `0 1px 0 ${colors.glass} inset, 0 10px 28px -14px ${alpha(t.fg, 0.45)}`,
   // Glass highlight: a white wash fading out across the top of the card.
   '&::before': {
     content: '""', position: 'absolute', inset: 0, pointerEvents: 'none',
-    background: 'linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 46%)',
+    background: `linear-gradient(180deg, ${colors.glass} 0%, transparent 46%)`,
   },
   // Light sweep: a soft diagonal band parked off the left edge, run across on hover.
   '&::after': {
@@ -46,7 +46,7 @@ const glowSx = (t) => ({
   '&:hover': {
     transform: 'translateY(-3px)',
     borderColor: alpha(t.fg, 0.32),
-    boxShadow: `0 1px 0 rgba(255,255,255,0.9) inset, 0 18px 40px -14px ${alpha(t.fg, 0.6)}`,
+    boxShadow: `0 1px 0 ${colors.glass} inset, 0 18px 40px -14px ${alpha(t.fg, 0.6)}`,
   },
   '&:hover::after': { left: '130%' },
   '@media (prefers-reduced-motion: reduce)': {
@@ -86,7 +86,7 @@ const MetricCard = ({ icon: Icon, title, value, trend, caption, tone = 'primary'
               bgcolor: t.chip, color: t.fg, flexShrink: 0,
               // Lit chip: white rim plus a halo in the card's tone.
               ...(glow && {
-                bgcolor: '#FFFFFF',
+                bgcolor: colors.paper,
                 boxShadow: `0 0 0 3px ${alpha(t.fg, 0.10)}, 0 6px 16px -4px ${alpha(t.fg, 0.55)}`,
               }),
             }}

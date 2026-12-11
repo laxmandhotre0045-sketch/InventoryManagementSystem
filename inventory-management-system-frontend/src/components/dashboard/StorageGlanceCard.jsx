@@ -124,7 +124,7 @@ const RackTile = ({ rack, index, onOpen }) => (
     </Box>
 
     {/* Front view: rows top → bottom, drawers left → right */}
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '3px', p: '5px', borderRadius: '6px', bgcolor: '#F3F2EF', border: `1px solid ${colors.border}` }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '3px', p: '5px', borderRadius: '6px', bgcolor: colors.hover, border: `1px solid ${colors.border}` }}>
       {rack.grid.map((row, r) => (
         <Box key={r} sx={{ display: 'grid', gridTemplateColumns: `repeat(${row.cells.length}, 1fr)`, gap: '3px' }}>
           {row.cells.map((cell) => (
