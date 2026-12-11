@@ -21,13 +21,13 @@ import { P } from '../auth/permissions';
 import { PageHeader, MetricCard, ChartCard, AnimatedNumber, SearchBar, EmptyState } from '../components/ui';
 import { errorText } from '../components/purchaseOrders/poStatus';
 import { formatCurrency } from '../utils/currency';
-import { colors } from '../theme/tokens';
+import { colors, fade } from '../theme/tokens';
 
 const RISK = {
-  OUT: { label: 'Out of stock', color: '#C1524A', soft: '#FBEDEB', icon: PackageX },
-  CRITICAL: { label: 'Critical', color: '#E07B39', soft: '#FCEFE4', icon: Siren },
-  LOW: { label: 'Low', color: '#C9A227', soft: '#FAF5E1', icon: TriangleAlert },
-  OK: { label: 'Healthy', color: '#3C8C6A', soft: '#E3F1E8', icon: ShieldCheck },
+  OUT: { label: 'Out of stock', color: '#C1524A', soft: fade('#C1524A', 0.14), icon: PackageX },
+  CRITICAL: { label: 'Critical', color: '#E07B39', soft: fade('#E07B39', 0.14), icon: Siren },
+  LOW: { label: 'Low', color: '#C9A227', soft: fade('#C9A227', 0.14), icon: TriangleAlert },
+  OK: { label: 'Healthy', color: '#3C8C6A', soft: fade('#3C8C6A', 0.14), icon: ShieldCheck },
 };
 
 const blink = keyframes`
@@ -55,7 +55,7 @@ const StockGauge = ({ s }) => {
     <Tooltip title={`On hand ${s.onHand} · on order ${s.onOrder} · reorder at ${s.reorderPoint}${s.maxQuantity ? ` · max ${s.maxQuantity}` : ''}`}>
       <Box sx={{ position: 'relative', height: 8, borderRadius: 4, bgcolor: colors.border, minWidth: 120 }}>
         <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4, width: pct(s.onHand + s.onOrder),
-          backgroundImage: `repeating-linear-gradient(45deg, ${r.color}55 0 4px, transparent 4px 8px)`, transition: 'width .8s ease' }} />
+          backgroundImage: `repeating-linear-gradient(45deg, ${fade(r.color, 0.33)} 0 4px, transparent 4px 8px)`, transition: 'width .8s ease' }} />
         <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4, width: pct(s.onHand), bgcolor: r.color, transition: 'width .8s ease' }} />
         {s.reorderPoint > 0 && <Box sx={{ position: 'absolute', top: -3, bottom: -3, width: 2, bgcolor: colors.textPrimary, left: pct(s.reorderPoint) }} />}
       </Box>

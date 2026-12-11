@@ -13,9 +13,9 @@ import { P } from '../../auth/permissions';
 import ChartCard from '../ui/ChartCard';
 import AnimatedNumber from '../ui/AnimatedNumber';
 import { formatCurrency } from '../../utils/currency';
-import { colors } from '../../theme/tokens';
+import { colors, fade } from '../../theme/tokens';
 
-const ABC_COLORS = { A: '#22497F', B: '#3C8C6A', C: '#C08536' };
+const ABC_COLORS = { A: '#3466B5', B: '#3C8C6A', C: '#C08536' };
 const pop = keyframes`from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; }`;
 const glow = keyframes`0%,100% { box-shadow: 0 0 0 0 rgba(193,82,74,.0); } 50% { box-shadow: 0 0 0 6px rgba(193,82,74,.12); }`;
 const compact = (v) => (v >= 1e5 ? `₹${(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `₹${(v / 1e3).toFixed(1)}k` : `₹${Math.round(v)}`);
@@ -25,8 +25,8 @@ const ActionTile = ({ icon: Icon, label, value, color, to, hint, urgent, delay }
   const navigate = useNavigate();
   return (
     <Box onClick={() => navigate(to)} sx={{
-      display: 'flex', alignItems: 'center', gap: 1.5, p: 1.25, borderRadius: 2, cursor: 'pointer', bgcolor: `${color}0F`,
-      border: `1px solid ${color}26`, animation: `${pop} .45s ease both${urgent && value > 0 ? `, ${glow} 2.4s ease-in-out infinite` : ''}`,
+      display: 'flex', alignItems: 'center', gap: 1.5, p: 1.25, borderRadius: 2, cursor: 'pointer', bgcolor: `${fade(color, 0.06)}`,
+      border: `1px solid ${fade(color, 0.15)}`, animation: `${pop} .45s ease both${urgent && value > 0 ? `, ${glow} 2.4s ease-in-out infinite` : ''}`,
       animationDelay: `${delay}s`, transition: 'transform .2s', '&:hover': { transform: 'translateX(3px)' },
     }}>
       <Box sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: color, color: '#fff', flexShrink: 0 }}><Icon size={17} /></Box>

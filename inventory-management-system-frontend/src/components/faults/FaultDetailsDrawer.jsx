@@ -14,7 +14,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { P } from '../../auth/permissions';
 import { StatusBadge } from '../ui';
 import { formatCurrency } from '../../utils/currency';
-import { colors } from '../../theme/tokens';
+import { colors, fade } from '../../theme/tokens';
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 const who = (name, login) => name || login || '—';
@@ -23,7 +23,7 @@ const who = (name, login) => name || login || '—';
 const Step = ({ icon: Icon, color, title, at, children, last }) => (
   <Box sx={{ display: 'grid', gridTemplateColumns: '28px 1fr', gap: 1.25 }}>
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <Box sx={{ width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: `${color}1A`, color }}>
+      <Box sx={{ width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: `${fade(color, 0.10)}`, color }}>
         <Icon size={14} />
       </Box>
       {!last && <Box sx={{ flex: 1, width: 2, bgcolor: colors.border, my: 0.5 }} />}

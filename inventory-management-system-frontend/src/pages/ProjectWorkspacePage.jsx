@@ -28,7 +28,7 @@ import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 import { formatCurrency } from '../utils/currency';
-import { colors } from '../theme/tokens';
+import { colors, fade } from '../theme/tokens';
 
 const SOURCE = {
   BOUGHT: { label: 'Bought', fg: colors.success, bg: colors.successSoft, hint: 'Bought for this project (stock was added)' },
@@ -54,7 +54,7 @@ const SourceChip = ({ source }) => {
 const Stat = ({ icon: Icon, label, value, caption, tone = colors.primary, children }) => (
   <Card sx={{ p: 2, flex: '1 1 180px', minWidth: 0 }}>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
-      <Box sx={{ width: 28, height: 28, borderRadius: '8px', display: 'grid', placeItems: 'center', bgcolor: `${tone}14`, color: tone }}>
+      <Box sx={{ width: 28, height: 28, borderRadius: '8px', display: 'grid', placeItems: 'center', bgcolor: `${fade(tone, 0.08)}`, color: tone }}>
         <Icon size={15} />
       </Box>
       <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: '0.03em' }}>

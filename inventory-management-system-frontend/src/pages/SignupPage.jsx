@@ -17,7 +17,7 @@ const benefits = [
 ];
 
 const fieldSx = {
-  '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: '#fff' },
+  '& .MuiOutlinedInput-root': { borderRadius: '10px', bgcolor: colors.paper },
   '& input::placeholder': { color: colors.textSecondary, opacity: 0.7 },
 };
 
@@ -69,7 +69,7 @@ const SignupPage = () => {
       <Box
         sx={{
           display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'center', gap: 4,
-          width: '46%', px: 'clamp(2rem, 5vw, 6rem)', bgcolor: '#FAF9F6',
+          width: '46%', px: 'clamp(2rem, 5vw, 6rem)', bgcolor: colors.canvas,
           borderRight: `1px solid ${colors.border}`,
           backgroundImage:
             'linear-gradient(rgba(34,73,127,0.013) 1px, transparent 1px), linear-gradient(90deg, rgba(34,73,127,0.013) 1px, transparent 1px)',

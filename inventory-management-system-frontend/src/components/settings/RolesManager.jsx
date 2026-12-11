@@ -6,7 +6,7 @@ import {
 import { Copy, Lock, Pencil, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { createRole, deleteRole, getPermissionCatalogue, getRoles, updateRole } from '../../api/roleApi';
 import ConfirmDialog from '../common/ConfirmDialog';
-import { colors } from '../../theme/tokens';
+import { colors, tints } from '../../theme/tokens';
 
 /** Accent per built-in role, so the cards are easy to tell apart at a glance. */
 const ROLE_ACCENT = {
@@ -164,7 +164,7 @@ const RolesManager = ({ notify }) => {
                   <ShieldCheck size={18} color={accent} />
                   <Typography sx={{ fontWeight: 650, fontSize: '0.95rem' }} noWrap>{r.name}</Typography>
                   {r.locked && <Chip size="small" icon={<Lock size={11} />} label="Locked" sx={{ height: 20, fontSize: 11 }} />}
-                  {!r.systemKey && <Chip size="small" label="Custom" sx={{ height: 20, fontSize: 11, bgcolor: '#F1EAFB', color: '#7A4FB5' }} />}
+                  {!r.systemKey && <Chip size="small" label="Custom" sx={{ height: 20, fontSize: 11, bgcolor: tints.purple.chip, color: tints.purple.fg }} />}
                   <Box sx={{ flexGrow: 1 }} />
                   <Tooltip title={`${r.userCount} user(s) have this role`}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: colors.textMuted }}>
@@ -177,7 +177,7 @@ const RolesManager = ({ notify }) => {
                 )}
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                   {r.permissions.map((p) => (
-                    <Chip key={p} size="small" label={label(p)} sx={{ height: 22, fontSize: 11, bgcolor: '#F4F3F0' }} />
+                    <Chip key={p} size="small" label={label(p)} sx={{ height: 22, fontSize: 11, bgcolor: colors.hover }} />
                   ))}
                 </Box>
                 <Box sx={{ display: 'flex', gap: 0.5, mt: 'auto', justifyContent: 'flex-end' }}>

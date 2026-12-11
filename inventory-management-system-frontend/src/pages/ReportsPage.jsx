@@ -16,10 +16,10 @@ import {
 import { getAnalytics } from '../api/reportApi';
 import { PageHeader, MetricCard, ChartCard, AnimatedNumber, EmptyState } from '../components/ui';
 import { formatCurrency } from '../utils/currency';
-import { colors } from '../theme/tokens';
+import { colors, fade } from '../theme/tokens';
 
-const ABC_COLORS = { A: '#22497F', B: '#3C8C6A', C: '#C08536' };
-const CAT_COLORS = ['#22497F', '#3C8C6A', '#C08536', '#6B5CA5', '#C1524A', '#2E8FA3', '#8A6D3B', '#5B8FD6', '#9C5B8F', '#6B7280'];
+const ABC_COLORS = { A: '#3466B5', B: '#3C8C6A', C: '#C08536' };
+const CAT_COLORS = ['#3466B5', '#3C8C6A', '#C08536', '#6B5CA5', '#C1524A', '#2E8FA3', '#8A6D3B', '#5B8FD6', '#9C5B8F', '#6B7280'];
 const REASON_LABEL = {
   PICK: 'Picked', PROJECT_ISSUE: 'Issued to project', USED: 'Used', MANUAL_OUT: 'Manual stock-out',
   ADJUST_DAMAGED: 'Damaged', ADJUST_COUNT: 'Count correction', ADJUST_LOST: 'Lost', OTHER: 'Other',
@@ -420,7 +420,7 @@ const ReportsPage = () => {
                   p: 1.75, display: 'flex', alignItems: 'center', gap: 1.5, cursor: 'pointer', height: '100%',
                   transition: 'transform .2s, box-shadow .2s', '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 8px 20px rgba(16,24,40,.08)' },
                 }}>
-                  <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${r.color}18`, color: r.color, flexShrink: 0 }}><Icon size={18} /></Box>
+                  <Box sx={{ width: 38, height: 38, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: `${fade(r.color, 0.09)}`, color: r.color, flexShrink: 0 }}><Icon size={18} /></Box>
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{r.title}</Typography>
                     <Typography noWrap sx={{ fontSize: '0.75rem', color: colors.textMuted }}>{r.description}</Typography>

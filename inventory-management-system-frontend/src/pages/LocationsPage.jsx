@@ -316,7 +316,7 @@ const LocationsPage = () => {
                     bgcolor: isSel ? colors.primarySoft : '#fff', transition: 'border-color .15s',
                   }}>
                   <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <Box sx={{ width: 38, height: 38, borderRadius: '10px', display: 'grid', placeItems: 'center', bgcolor: '#fff', border: `1px solid ${colors.border}` }}>
+                    <Box sx={{ width: 38, height: 38, borderRadius: '10px', display: 'grid', placeItems: 'center', bgcolor: colors.paper, border: `1px solid ${colors.border}` }}>
                       <Warehouse size={18} color={colors.primary} />
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>

@@ -149,7 +149,7 @@ const LoginPage = () => {
           // overflow here is what previously cut the logo off the top.
           overflow: 'hidden',
           borderRight: `1px solid ${colors.border}`,
-          bgcolor: '#FAF9F6',
+          bgcolor: colors.canvas,
           // Blueprint grid kept as faint texture so the illustration reads first
           backgroundImage:
             'linear-gradient(rgba(34,73,127,0.013) 1px, transparent 1px), linear-gradient(90deg, rgba(34,73,127,0.013) 1px, transparent 1px)',

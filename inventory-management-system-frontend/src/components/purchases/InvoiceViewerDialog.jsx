@@ -152,7 +152,7 @@ const InvoiceViewerDialog = ({ open, purchase, onClose }) => {
         <IconButton size="small" onClick={onClose} aria-label="Close invoice viewer"><X size={17} /></IconButton>
       </DialogTitle>
 
-      <DialogContent dividers sx={{ p: 0, bgcolor: '#F4F3F1', display: 'flex' }}>
+      <DialogContent dividers sx={{ p: 0, bgcolor: colors.canvas, display: 'flex' }}>
         {loading ? (
           <Box sx={{ m: 'auto', display: 'grid', placeItems: 'center', gap: 1.25 }}>
             <CircularProgress size={26} />

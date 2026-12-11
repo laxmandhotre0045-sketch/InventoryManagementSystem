@@ -378,7 +378,7 @@ const ComponentCategoriesPage = () => {
                 </Box>
                 <Chip
                   size="small" label={it.subtitle}
-                  sx={{ bgcolor: '#F2F1EE', color: colors.textSecondary, fontWeight: 600 }}
+                  sx={{ bgcolor: colors.hover, color: colors.textSecondary, fontWeight: 600 }}
                 />
               </CardActionArea>
             </Card>
@@ -585,7 +585,7 @@ const ComponentCategoriesPage = () => {
                     size="small"
                     label={`${Number(category.componentCount || 0).toLocaleString()} component${
                       Number(category.componentCount) === 1 ? '' : 's'}`}
-                    sx={{ mt: 1.25, bgcolor: '#F2F1EE', color: colors.textSecondary, fontWeight: 600 }}
+                    sx={{ mt: 1.25, bgcolor: colors.hover, color: colors.textSecondary, fontWeight: 600 }}
                   />
                 </CardActionArea>
 

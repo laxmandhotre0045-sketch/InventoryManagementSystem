@@ -41,7 +41,7 @@ const LibraryNavbar = ({ onMenuClick, onToggleCollapse, collapsed, sidebarWidth 
       sx={{
         width: { md: `calc(100% - ${sidebarWidth}px)` },
         ml: { md: `${sidebarWidth}px` },
-        bgcolor: 'rgba(255,255,255,0.85)',
+        bgcolor: colors.overlay,
         backdropFilter: 'blur(8px)',
         color: colors.textPrimary,
         borderBottom: `1px solid ${colors.border}`,

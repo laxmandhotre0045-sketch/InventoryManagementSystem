@@ -275,7 +275,7 @@ const InventoryReportPage = () => {
 
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
         <ToggleButtonGroup size="small" exclusive value={period} onChange={(_, v) => v && setPeriod(v)}
-          sx={{ flexWrap: 'wrap', bgcolor: '#FFFFFF' }}>
+          sx={{ flexWrap: 'wrap', bgcolor: colors.paper }}>
           {PERIODS.map((p) => <ToggleButton key={p.key} value={p.key} sx={{ px: 1.5, textTransform: 'none' }}>{p.label}</ToggleButton>)}
         </ToggleButtonGroup>
         {period === 'custom' && (

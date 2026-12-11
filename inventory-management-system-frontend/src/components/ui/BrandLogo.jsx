@@ -47,6 +47,9 @@ const BrandLogo = ({
       // Keeps the wordmark crisp when the browser scales the raster down.
       imageRendering: 'auto',
       ...(blend ? { mixBlendMode: 'multiply' } : {}),
+      // Dark mode swaps in a vector wordmark with light text and a transparent background,
+      // so it reads on any dark surface (blend tricks fail inside animated containers).
+      '[data-theme="dark"] &': { content: 'url(/sensovibe-logo-dark.svg)', mixBlendMode: 'normal', objectFit: 'contain' },
       ...sx,
     }}
     {...rest}
