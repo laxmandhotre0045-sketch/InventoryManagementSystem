@@ -38,7 +38,9 @@ public enum StockReason {
     ADJUST_EXPIRED("Expired", true),
     ADJUST_OTHER("Other adjustment", true),
     /** Written off on a scrap document (see StockReturn). */
-    SCRAP("Scrapped / written off", true);
+    SCRAP("Scrapped / written off", true),
+    /** Quantity set by an Excel / CSV import. */
+    IMPORT("Imported from a spreadsheet", true);
 
     private final String label;
     private final boolean adjustment;

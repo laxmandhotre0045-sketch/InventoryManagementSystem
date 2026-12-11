@@ -46,6 +46,7 @@ const PAGES = [
   { path: '/purchases', title: 'Purchases', icon: ShoppingCart, keywords: 'invoices orders buy', perm: P.PURCHASES_VIEW },
   { path: '/suppliers', title: 'Suppliers', icon: Store, keywords: 'vendors distributors', perm: P.SUPPLIERS_VIEW },
   { path: '/reports', title: 'Reports', icon: BarChart3, keywords: 'analytics charts export', perm: P.REPORTS_VIEW },
+  { path: '/import-export', title: 'Import / Export', icon: FileSpreadsheet, keywords: 'excel csv xlsx upload import export template migrate tally zoho bulk opening stock', perm: P.COMPONENTS_VIEW },
   { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', perm: null },
   { path: '/settings', title: 'Settings', icon: Settings, keywords: 'preferences users configuration', perm: SETTINGS_ACCESS },
   { path: '/account/security', title: 'Security & sign-in', icon: ShieldCheck, keywords: 'password two-step 2fa authenticator devices sign out login history', perm: null },
