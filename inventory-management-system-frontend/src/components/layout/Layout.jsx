@@ -20,6 +20,30 @@ const routeEnterSx = {
   '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 };
 
+// Soft pools of colour plus a faint dot grid behind every page, fixed to the viewport
+// so it stays put while content scrolls. Dark mode keeps it as a dim aurora.
+const backdropSx = {
+  position: 'relative',
+  isolation: 'isolate',
+  '&::before': {
+    content: '""', position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none',
+    background: [
+      'radial-gradient(800px 460px at 12% -8%, rgba(96,165,250,0.22), transparent 60%)',
+      'radial-gradient(700px 420px at 100% 0%, rgba(251,191,36,0.16), transparent 60%)',
+      'radial-gradient(900px 520px at 60% 110%, rgba(45,212,191,0.16), transparent 65%)',
+      'radial-gradient(600px 400px at 0% 100%, rgba(167,139,250,0.14), transparent 60%)',
+    ].join(', '),
+  },
+  '&::after': {
+    content: '""', position: 'fixed', inset: 0, zIndex: -1, pointerEvents: 'none', opacity: 0.55,
+    backgroundImage: `radial-gradient(${colors.borderStrong} 1px, transparent 1.2px)`,
+    backgroundSize: '22px 22px',
+    maskImage: 'linear-gradient(180deg, #000 0%, transparent 70%)',
+  },
+  '[data-theme="dark"] &::before': { opacity: 0.55 },
+  '[data-theme="dark"] &::after': { opacity: 0.35 },
+};
+
 const Layout = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -68,6 +92,7 @@ const Layout = () => {
           width: { md: `calc(100% - ${sidebarWidth}px)` },
           minWidth: 0,
           transition: 'width .2s ease',
+          ...backdropSx,
         }}
       >
         {/* Spacer for the fixed navbar */}

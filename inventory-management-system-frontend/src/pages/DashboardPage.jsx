@@ -14,6 +14,7 @@ import { P } from '../auth/permissions';
 import { displayName } from '../utils/displayName';
 import { MetricCard, ChartCard, StatusBadge, EmptyState, AnimatedNumber } from '../components/ui';
 import InsightsRow from '../components/dashboard/InsightsRow';
+import DashboardHero from '../components/dashboard/DashboardHero';
 import { colors, fade } from '../theme/tokens';
 
 import { formatCurrency as currency } from '../utils/currency';
@@ -126,25 +127,8 @@ const brightPanelSx = {
   },
 };
 
-// Soft pools of light behind the content — sky blue top-left, warm sun top-right,
-// mint lower down — so the page itself glows rather than sitting on flat beige.
-const lightBackdropSx = {
-  position: 'relative',
-  isolation: 'isolate',
-  '&::before': {
-    content: '""', position: 'absolute', zIndex: -1, pointerEvents: 'none',
-    inset: { xs: '-16px', md: '-24px' },
-    borderRadius: 4,
-    background: [
-      'radial-gradient(900px 420px at 0% 0%, rgba(147,197,253,0.38), transparent 60%)',
-      'radial-gradient(700px 380px at 100% 0%, rgba(253,224,171,0.45), transparent 60%)',
-      'radial-gradient(800px 420px at 55% 85%, rgba(167,243,208,0.30), transparent 65%)',
-      `linear-gradient(180deg, ${colors.paper} 0%, ${colors.canvas} 100%)`,
-    ].join(', '),
-  },
-  // In dark mode the light pools become a faint aurora.
-  '[data-theme="dark"] &::before': { opacity: 0.32 },
-};
+// The page backdrop (colour pools + dot grid) now comes from the app Layout.
+const lightBackdropSx = { position: 'relative' };
 
 // A glowing fill for progress bars, in the bar's own colour.
 const glowBar = (color) => ({
@@ -315,48 +299,37 @@ const DashboardPage = () => {
 
   return (
     <Box sx={lightBackdropSx}>
-      {/* Header */}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, mb: 2.5 }}>
-        <Box>
-          <Typography variant="h1" sx={{ fontSize: { xs: '1.5rem', md: '1.75rem' }, mb: 0.5 }}>
-            {greeting}, {firstName}
-          </Typography>
-          <Typography sx={{ fontSize: '0.875rem', color: colors.textSecondary }}>
-            {/* The top bar shows the date from the lg breakpoint up; below it the top
-                bar hides it, so this is the one place the date appears there. */}
-            <Box component="span" sx={{ display: { xs: 'inline', lg: 'none' } }}>{today} · </Box>
-            {statusLine}
-          </Typography>
-        </Box>
-        {admin && (
-          <Box sx={{ display: 'flex', gap: 1.75 }}>
+      <DashboardHero
+        greeting={greeting}
+        name={firstName}
+        today={today}
+        statusLine={statusLine}
+        health={loading || !totalComponents ? null : Math.round((healthy / totalComponents) * 100)}
+        stats={loading ? [] : [
+          { label: 'in stock', value: num(healthy), color: '#86EFAC' },
+          { label: 'low', value: num(low), color: '#FCD34D' },
+          { label: 'out', value: num(out), color: '#FCA5A5' },
+        ]}
+        actions={admin && (
+          <>
+            <Tooltip title="Record a stock in or stock out movement">
+              <Button variant="contained" startIcon={<Boxes size={16} />} onClick={() => navigate('/inventory')}
+                sx={{ bgcolor: '#fff', color: '#172E5C', fontWeight: 700, boxShadow: '0 10px 24px -10px rgba(0,0,0,.5)', '&:hover': { bgcolor: '#F1F5FF' } }}>
+                Record Movement
+              </Button>
+            </Tooltip>
             <Tooltip title="Download a CSV snapshot of current stock levels">
               <span>
-                <Button
-                  variant="outlined"
+                <Button variant="outlined" onClick={handleExport} disabled={exporting}
                   startIcon={exporting ? <CircularProgress size={17} color="inherit" /> : <Download size={16} />}
-                  onClick={handleExport}
-                  disabled={exporting}
-                >
+                  sx={{ color: '#fff', borderColor: 'rgba(255,255,255,.45)', bgcolor: 'rgba(255,255,255,.08)', '&:hover': { borderColor: '#fff', bgcolor: 'rgba(255,255,255,.16)' } }}>
                   {exporting ? 'Exporting…' : 'Export'}
                 </Button>
               </span>
             </Tooltip>
-            <Tooltip title="Record a stock in or stock out movement">
-              <Button
-                variant="contained" startIcon={<Boxes size={16} />} onClick={() => navigate('/inventory')}
-                sx={{
-                  backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0))',
-                  boxShadow: '0 8px 22px -8px rgba(34,73,127,0.65), 0 0 0 1px rgba(255,255,255,0.12) inset',
-                  '&:hover': { boxShadow: '0 12px 28px -8px rgba(34,73,127,0.75), 0 0 0 1px rgba(255,255,255,0.16) inset' },
-                }}
-              >
-                Record Movement
-              </Button>
-            </Tooltip>
-          </Box>
+          </>
         )}
-      </Box>
+      />
 
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
