@@ -8,7 +8,7 @@ const AuthContext = createContext(null);
 
 const STORAGE_KEYS = {
   token: 'token', role: 'role', email: 'email', username: 'username',
-  companyId: 'companyId', companyName: 'companyName', roleName: 'roleName', permissions: 'permissions',
+  companyId: 'companyId', companyName: 'companyName', onboarded: 'onboarded', roleName: 'roleName', permissions: 'permissions',
 };
 
 const readPermissions = () => {
@@ -30,6 +30,8 @@ export const AuthProvider = ({ children }) => {
   const [username, setUsername] = useState(() => localStorage.getItem(STORAGE_KEYS.username));
   // The company (tenant) this account belongs to — every screen shows only its data.
   const [companyName, setCompanyNameState] = useState(() => localStorage.getItem(STORAGE_KEYS.companyName));
+  // false only while a new company still has to go through the setup wizard (F2)
+  const [onboarded, setOnboarded] = useState(() => localStorage.getItem(STORAGE_KEYS.onboarded) !== 'false');
   // Role display name ("Owner", "Store Keeper", ...) and the permissions it grants.
   const [roleName, setRoleName] = useState(() => localStorage.getItem(STORAGE_KEYS.roleName));
   const [permissions, setPermissions] = useState(readPermissions);
@@ -50,6 +52,11 @@ export const AuthProvider = ({ children }) => {
     setLogoutHandler(logout);
   }, [logout]);
 
+  const markOnboarded = useCallback(() => {
+    localStorage.removeItem(STORAGE_KEYS.onboarded);
+    setOnboarded(true);
+  }, []);
+
   const setCompanyName = useCallback((name) => {
     if (name) localStorage.setItem(STORAGE_KEYS.companyName, name);
     setCompanyNameState(name || null);
@@ -68,6 +75,7 @@ export const AuthProvider = ({ children }) => {
     store(STORAGE_KEYS.companyId, data.companyId != null ? String(data.companyId) : null);
     store(STORAGE_KEYS.companyName, data.companyName);
     store(STORAGE_KEYS.roleName, data.roleName);
+    store(STORAGE_KEYS.onboarded, data.onboarded === false ? 'false' : null);
     store(STORAGE_KEYS.permissions, data.permissions || null);
     if (data.token) setToken(data.token);
     setRole(data.role);
@@ -76,6 +84,7 @@ export const AuthProvider = ({ children }) => {
     setCompanyNameState(data.companyName || null);
     setRoleName(data.roleName || null);
     setPermissions(data.permissions || null);
+    setOnboarded(data.onboarded !== false);
     return data;
   }, []);
 
@@ -131,12 +140,13 @@ export const AuthProvider = ({ children }) => {
     () => ({
       token, role, email, username, companyName, roleName, permissions: effective,
       isAuthenticated: !!token, isOwner: role === 'MASTER_ADMIN',
+      onboarded, markOnboarded,
       can, login, verifyTwoFactor, signup, logout, setCompanyName,
       // Security page: password change / sign-out-everywhere hand back a fresh token.
       applyProfile,
     }),
     [token, role, email, username, companyName, roleName, effective, can, login, verifyTwoFactor, signup, logout,
-      setCompanyName, applyProfile],
+      setCompanyName, applyProfile, onboarded, markOnboarded],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

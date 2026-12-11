@@ -315,6 +315,7 @@ public class AuthController {
         AuthResponse response = new AuthResponse(token, user.getEmail(), user.getRole().name(), user.getUsername());
         response.setCompanyId(user.getCompanyId());
         response.setCompanyName(companyService.nameOf(user.getCompanyId()));
+        response.setOnboarded(companyService.isOnboarded(user.getCompanyId()));
         response.setRoleName(permissionResolver.roleName(user));
         response.setPermissions(permissionResolver.effective(user).stream().map(Enum::name).sorted().toList());
         response.setTwoFactorEnabled(user.isTwoFactorEnabled());

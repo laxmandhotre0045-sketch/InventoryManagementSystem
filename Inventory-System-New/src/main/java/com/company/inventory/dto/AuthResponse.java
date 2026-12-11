@@ -21,6 +21,8 @@ public class AuthResponse {
     /** The company the account belongs to (shown in the header). */
     private Long companyId;
     private String companyName;
+    /** False until the company's setup wizard is finished (F2). */
+    private boolean onboarded = true;
     /** Role display name ("Owner", "Store Keeper", ...). */
     private String roleName;
     /** Effective permission names; the UI shows/hides features with these. */

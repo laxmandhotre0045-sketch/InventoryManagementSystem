@@ -16,4 +16,6 @@ public class CompanyResponse {
     private String name;
     private LocalDateTime createdAt;
     private long userCount;
+    private String industry;
+    private boolean onboarded;
 }

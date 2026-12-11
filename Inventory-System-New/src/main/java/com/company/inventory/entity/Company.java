@@ -40,6 +40,14 @@ public class Company {
     @Column(nullable = false)
     private Boolean active;
 
+    /** Picked in the setup wizard (F2): ELECTRONICS, RETAIL, PHARMACY, MANUFACTURING, FOOD, OTHER. */
+    @Column(length = 40)
+    private String industry;
+
+    /** When the setup wizard was finished or skipped; null = the wizard still shows. */
+    @Column(name = "onboarded_at")
+    private LocalDateTime onboardedAt;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

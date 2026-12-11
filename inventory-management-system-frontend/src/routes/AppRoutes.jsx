@@ -40,6 +40,7 @@ const StockCountPage = lazy(() => import('../pages/StockCountPage'));
 const ReturnsPage = lazy(() => import('../pages/ReturnsPage'));
 const ImportExportPage = lazy(() => import('../pages/ImportExportPage'));
 const ItemPage = lazy(() => import('../pages/ItemPage'));
+const WelcomePage = lazy(() => import('../pages/WelcomePage'));
 const ReorderPlannerPage = lazy(() => import('../pages/ReorderPlannerPage'));
 const FaultsPage = lazy(() => import('../pages/FaultsPage'));
 
@@ -104,6 +105,16 @@ const AppRoutes = () => {
       <Route
         path="/m/capture"
         element={<Suspense fallback={<PageFallback />}><MobileCapturePage /></Suspense>}
+      />
+
+      {/* First-time company setup wizard (F2) — standalone, full screen */}
+      <Route
+        path="/welcome"
+        element={
+          <ProtectedRoute>
+            <Suspense fallback={<PageFallback />}><WelcomePage /></Suspense>
+          </ProtectedRoute>
+        }
       />
 
       {/* Post-login module selection — standalone, outside any module layout */}

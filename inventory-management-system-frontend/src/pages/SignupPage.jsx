@@ -53,7 +53,7 @@ const SignupPage = () => {
         companyName: form.companyName.trim(), name: form.name.trim(),
         email: form.email.trim(), password: form.password,
       });
-      navigate('/dashboard', { replace: true });
+      navigate('/welcome', { replace: true });
     } catch (err) {
       setError(describeError(err));
     } finally {
