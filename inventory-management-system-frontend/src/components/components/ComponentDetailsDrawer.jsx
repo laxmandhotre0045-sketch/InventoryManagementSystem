@@ -4,7 +4,7 @@ import {
   Divider, Drawer, IconButton, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRightLeft, CircuitBoard, FolderInput, FolderOpen, History, MapPin, Pencil, Printer, X } from 'lucide-react';
+import { ArrowRightLeft, Maximize2, CircuitBoard, FolderInput, FolderOpen, History, MapPin, Pencil, Printer, X } from 'lucide-react';
 import { printPartLabels } from '../../utils/printPartLabels';
 import { moveComponentToEquipment } from '../../api/componentApi';
 import { getComponentHistory } from '../../api/inventoryApi';
@@ -167,6 +167,10 @@ const ComponentDetailsDrawer = ({ component, open, onClose, canEdit, onEdit, onR
             <Typography sx={{ fontSize: '0.8125rem' }}>{path}</Typography>
           </Box>
         )}
+        <Button size="small" variant="contained" startIcon={<Maximize2 size={14} />} sx={{ mt: 1.5, mr: 1 }}
+          onClick={() => { onClose(); navigate(`/components/${c.id}`); }}>
+          Open item page
+        </Button>
         {canEdit && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
             <Button size="small" variant="outlined" startIcon={<Pencil size={14} />} onClick={() => onEdit(c)}>

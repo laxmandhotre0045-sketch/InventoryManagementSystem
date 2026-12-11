@@ -260,7 +260,7 @@ const ScanDialog = ({ open, onClose, initialCode, initialMode = 'LOOKUP' }) => {
                 </>
               )}
               <Button size="small" startIcon={<BookOpenCheck size={14} />} onClick={() => go(`/stock-ledger?componentId=${part.id}`)}>Movements</Button>
-              <Button size="small" startIcon={<Link2 size={14} />} onClick={() => go(`/components?component=${part.id}`)}>Open part</Button>
+              <Button size="small" startIcon={<Link2 size={14} />} onClick={() => go(`/components/${part.id}`)}>Open part</Button>
               <Button size="small" startIcon={<Printer size={14} />} onClick={() => printPartLabels([part]).catch((e) => setError(e.message))}>Label</Button>
             </Box>
           </Box>
