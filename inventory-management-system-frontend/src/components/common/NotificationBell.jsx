@@ -10,6 +10,7 @@ import {
   getUnreadCount, getRecentNotifications, markNotificationRead, markAllNotificationsRead,
 } from '../../api/notificationApi';
 import { colors } from '../../theme/tokens';
+import { formatShortDate } from '../../utils/dates';
 
 const POLL_MS = 45000;
 
@@ -46,7 +47,7 @@ const timeAgo = (value) => {
   if (hr < 24) return `${hr}h ago`;
   const d = Math.floor(hr / 24);
   if (d < 7) return `${d}d ago`;
-  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+  return formatShortDate(value);
 };
 
 const NotificationBell = () => {

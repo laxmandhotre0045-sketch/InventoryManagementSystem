@@ -8,13 +8,13 @@ import {
 } from 'lucide-react';
 import { fetchInvoiceBlob, downloadInvoice } from '../../api/purchaseApi';
 import { colors } from '../../theme/tokens';
+import { formatDateTime } from '../../utils/dates';
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 4;
 const ZOOM_STEP = 0.25;
 
-const dateTime = (v) =>
-  (v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const dateTime = (v) => formatDateTime(v);
 
 /**
  * Views a stored invoice.

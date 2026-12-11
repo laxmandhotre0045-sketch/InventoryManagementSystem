@@ -6,8 +6,9 @@ import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { getPurchaseBin, restorePurchase } from '../../api/purchaseApi';
 import { formatCurrency } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
+import { formatDate } from '../../utils/dates';
 
-const dateLabel = (v) => (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 
 /** Purchases deleted in the last 7 days, each restorable exactly as it was. */
 const PurchaseBinDialog = ({ open, onClose, onRestored }) => {

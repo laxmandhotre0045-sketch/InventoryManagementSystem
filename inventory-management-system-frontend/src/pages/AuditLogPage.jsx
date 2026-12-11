@@ -7,6 +7,7 @@ import { ScrollText, Search, ChevronDown, ChevronRight, PlusCircle, Pencil, Tras
 import { PageHeader } from '../components/ui';
 import { getAuditFacets, getAuditLogs } from '../api/auditApi';
 import { colors } from '../theme/tokens';
+import { formatDateTime } from '../utils/dates';
 
 const ACTIONS = {
   CREATE: { label: 'Created', color: 'success', icon: PlusCircle },
@@ -27,9 +28,7 @@ const fieldLabel = (f) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, {
-  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
-}) : '—');
+const when = (iso) => formatDateTime(iso);
 
 const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 

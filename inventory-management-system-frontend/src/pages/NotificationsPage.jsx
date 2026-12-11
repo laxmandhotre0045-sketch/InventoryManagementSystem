@@ -12,6 +12,7 @@ import {
 } from '../api/notificationApi';
 import { PageHeader } from '../components/ui';
 import { colors } from '../theme/tokens';
+import { formatDateTime } from '../utils/dates';
 
 const typeIcon = {
   LOW_STOCK: AlertTriangle, OUT_OF_STOCK: XCircle, COMPONENT_ADDED: CircuitBoard,
@@ -23,7 +24,7 @@ const severitySoft = { INFO: colors.infoSoft, SUCCESS: colors.successSoft, WARNI
 const formatWhen = (value) => {
   if (!value) return '';
   const d = new Date(value);
-  return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return formatDateTime(d);
 };
 
 const SIZE = 12;

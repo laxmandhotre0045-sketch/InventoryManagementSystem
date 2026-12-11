@@ -21,6 +21,10 @@ import { roleLabel } from '../utils/roleUtils';
 import { getRoles } from '../api/roleApi';
 import { P } from '../auth/permissions';
 import RolesManager from '../components/settings/RolesManager';
+import CompanyBrandCard from '../components/settings/CompanyBrandCard';
+import { useCompanyPrefs } from '../context/CompanyPrefsContext';
+import { CURRENCIES, symbolFor } from '../utils/currency';
+import { DATE_FORMATS } from '../utils/dates';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { PageHeader, StatusBadge } from '../components/ui';
@@ -38,14 +42,16 @@ const TAB_ORDER = ['COMPANY', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTOR
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
-  'inventory.currency': ['INR', 'USD', 'EUR', 'GBP'],
+  'inventory.currency': CURRENCIES,
+  'preferences.dateFormat': DATE_FORMATS,
+  'preferences.timezone': ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'UTC'],
   'preferences.language': ['English', 'Hindi'],
 };
 
 // Categories whose values are stored but not yet read by the interface. Saying so
 // beats letting someone pick "dark" and wonder why nothing changed.
 const NOT_APPLIED_NOTE = {
-  PREFERENCES: 'Date format, timezone and language are stored here for upcoming releases; the interface currently uses the system defaults.',
+  PREFERENCES: 'Date format and time zone apply across the app as soon as you save. Language is stored for an upcoming release.',
 };
 
 // ---- Users & Roles manager (master admin only) -----------------------------
@@ -594,7 +600,8 @@ const TeamMembersManager = ({ notify }) => {
 
 // ---- Settings page ---------------------------------------------------------
 const SettingsPage = () => {
-  const { can, setCompanyName } = useAuth();
+  const { can, setCompanyName, companyName } = useAuth();
+  const { reload: reloadPrefs } = useCompanyPrefs();
   const manageUsers = can(P.USERS_MANAGE);
   const manageSettings = can(P.SETTINGS_MANAGE);
   const [grouped, setGrouped] = useState({});
@@ -639,7 +646,10 @@ const SettingsPage = () => {
   // Guard against the selected index falling outside the list (e.g. tabs load in).
   const activeKey = tabs[Math.min(tab, Math.max(tabs.length - 1, 0))];
 
-  const setValue = (key, value) => setValues((v) => ({ ...v, [key]: value }));
+  // Picking a currency also fills in its usual symbol (still editable).
+  const setValue = (key, value) => setValues((v) => (key === 'inventory.currency'
+    ? { ...v, [key]: value, 'inventory.currencySymbol': symbolFor(value) }
+    : { ...v, [key]: value }));
 
   const saveCategory = async (category) => {
     const keys = (grouped[category] || []).map((s) => s.key);
@@ -651,6 +661,7 @@ const SettingsPage = () => {
       if (res.data) setGrouped(res.data);
       // The company name also shows in the top bar; the backend renames the company too.
       if (payload['company.name']?.trim()) setCompanyName(payload['company.name'].trim());
+      reloadPrefs();
       notify('Settings saved', 'success');
     } catch (err) {
       notify(err.response?.data?.message || 'Failed to save settings', 'error');
@@ -673,7 +684,9 @@ const SettingsPage = () => {
     if (SELECT_OPTIONS[s.key]) {
       return (
         <TextField select label={s.label} fullWidth size="small" value={val} onChange={(e) => setValue(s.key, e.target.value)}>
-          {SELECT_OPTIONS[s.key].map((o) => <MenuItem key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</MenuItem>)}
+          {[...new Set([val, ...SELECT_OPTIONS[s.key]].filter(Boolean))].map((o) => (
+            <MenuItem key={o} value={o}>{s.key === 'inventory.currency' ? `${o} (${symbolFor(o)})` : o.includes('/') && s.key === 'preferences.timezone' ? o.replace('_', ' ') : o.charAt(0).toUpperCase() + o.slice(1)}</MenuItem>
+          ))}
         </TextField>
       );
     }
@@ -746,6 +759,7 @@ const SettingsPage = () => {
               <Box>
                 <Typography sx={{ fontSize: '0.9375rem', fontWeight: 650, mb: 0.25 }}>{CATEGORY_META[activeKey]?.label}</Typography>
                 <Typography sx={{ color: colors.textMuted, fontSize: '0.75rem', mb: 2.5 }}>{CATEGORY_META[activeKey]?.desc}</Typography>
+                {activeKey === 'COMPANY' && <CompanyBrandCard notify={notify} companyName={companyName} />}
                 {NOT_APPLIED_NOTE[activeKey] && (
                   <Alert severity="info" sx={{ mb: 2.5 }}>{NOT_APPLIED_NOTE[activeKey]}</Alert>
                 )}

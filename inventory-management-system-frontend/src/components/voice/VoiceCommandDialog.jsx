@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { Mic, Square, X, Check, Sparkles, RotateCcw, MapPin } from 'lucide-react';
 import { transcribeAudio, interpretVoiceCommand, executeVoiceCommand } from '../../api/voiceApi';
-import { CURRENCY_SYMBOL } from '../../utils/currency';
+import { currencySymbol } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
 
 // We record audio in the browser and transcribe it server-side (OpenAI Whisper),
@@ -345,7 +345,7 @@ const VoiceCommandDialog = ({ open, onClose, onDone }) => {
                             value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="pcs" />
                         </Grid>
                         <Grid item xs={6}>
-                          <TextField fullWidth size="small" type="number" label={`Unit Price (${CURRENCY_SYMBOL})`}
+                          <TextField fullWidth size="small" type="number" label={`Unit Price (${currencySymbol()})`}
                             value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
                         </Grid>
                         <Grid item xs={6}>

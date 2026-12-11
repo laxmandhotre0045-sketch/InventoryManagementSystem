@@ -21,10 +21,11 @@ import { formatCurrency as currency } from '../utils/currency';
 import { downloadCsv } from '../utils/csv';
 import StorageGlanceCard from '../components/dashboard/StorageGlanceCard';
 import FaultsCard from '../components/dashboard/FaultsCard';
+import { formatDate, companyNow } from '../utils/dates';
 
 const num = (n) => Number(n || 0).toLocaleString();
 
-const dateLabel = (d) => (d ? new Date(d).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 const timeLabel = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '');
 
 // Calendar-day key in local time, so "today" means the viewer's today, not UTC's.
@@ -289,9 +290,9 @@ const DashboardPage = () => {
   ];
 
   const firstName = displayName(username, email);
-  const hour = new Date().getHours();
+  const hour = companyNow().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const today = companyNow().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   const attention = low + out;
   const statusLine = attention === 0
     ? 'All components are within healthy stock levels.'

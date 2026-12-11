@@ -5,12 +5,13 @@ import {
 import { keyframes } from '@mui/system';
 import { X, BadgeIndianRupee, PackageCheck, PackageX, Truck, Flame, Check, MapPin, FileText } from 'lucide-react';
 import { settleStockReturn } from '../../api/stockReturnApi';
-import { formatCurrency } from '../../utils/currency';
+import { formatCurrency, currencySymbol } from '../../utils/currency';
 import { colors, fade } from '../../theme/tokens';
 import { KIND_META, REASON_COLORS, RETURN_STATUS } from './returnStatus';
+import { formatDateTime } from '../../utils/dates';
 
 const pop = keyframes`0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; }`;
-const fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const fmt = (d) => formatDateTime(d, '');
 
 const OUTCOMES = [
   { value: 'CREDITED', label: 'Credit note received', hint: 'Supplier credited the value. No stock change.', icon: BadgeIndianRupee, color: RETURN_STATUS.CREDITED.color },
@@ -178,7 +179,7 @@ const ReturnDrawer = ({ open, detail, loading, canSettle, onClose, onSettled }) 
                 <Collapse in={!!outcome}>
                   <Box sx={{ display: 'grid', gap: 1.5, mt: 1.5 }}>
                     {outcome === 'CREDITED' && (
-                      <TextField size="small" type="number" label="Credit amount (₹)" value={credit} onChange={(e) => setCredit(e.target.value)}
+                      <TextField size="small" type="number" label={`Credit amount (${currencySymbol()})`} value={credit} onChange={(e) => setCredit(e.target.value)}
                         helperText={`Return value was ${formatCurrency(s.value)}`} />
                     )}
                     <TextField size="small" label="Note (credit note no., courier…)" value={note} onChange={(e) => setNote(e.target.value)} />

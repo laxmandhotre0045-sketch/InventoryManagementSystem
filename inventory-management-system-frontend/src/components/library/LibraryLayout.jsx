@@ -35,7 +35,7 @@ const LibraryLayout = () => {
         }}
       >
         <Box sx={{ height: layout.navbarHeight }} />
-        <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 1440, mx: 'auto' }}>
+        <Box sx={{ p: { xs: 2, md: 3, xl: 4 }, width: '100%' }}>
           <Outlet />
         </Box>
       </Box>

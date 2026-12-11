@@ -11,9 +11,9 @@ import { getProjectById, getProjectUsageSummary, getProjectUsagesByProject } fro
 import { StatusBadge, EmptyState } from '../ui';
 import { formatCurrency } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
+import { formatDate } from '../../utils/dates';
 
-const dateLabel = (d) =>
-  (d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 
 const statusKey = (s) => {
   switch (s) {

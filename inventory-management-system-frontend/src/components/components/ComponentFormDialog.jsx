@@ -5,7 +5,7 @@ import {
 import { Plus } from 'lucide-react';
 import { createComponent, updateComponent } from '../../api/componentApi';
 import { createComponentCategory } from '../../api/componentCategoryApi';
-import { formatCurrency as currency, CURRENCY_SYMBOL } from '../../utils/currency';
+import { formatCurrency as currency, currencySymbol } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
 
 const emptyForm = {
@@ -264,7 +264,7 @@ const ComponentFormDialog = ({
               onChange={(e) => setForm({ ...form, minimumQuantity: e.target.value })} /></Grid>
             <Grid item xs={12} sm={6}>
               <TextField
-                label={`Unit Price (${CURRENCY_SYMBOL})`} type="number" fullWidth
+                label={`Unit Price (${currencySymbol()})`} type="number" fullWidth
                 inputProps={{ min: 0, step: '0.01' }}
                 value={form.unitPrice}
                 onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}

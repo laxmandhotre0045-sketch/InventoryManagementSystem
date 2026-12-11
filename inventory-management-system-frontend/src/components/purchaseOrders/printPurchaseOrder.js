@@ -4,7 +4,7 @@ import { fmtDate, statusMeta } from './poStatus';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** Opens a print-ready purchase order in a new window. */
-export const printPurchaseOrder = (po, companyName) => {
+export const printPurchaseOrder = (po, companyName, company = {}) => {
   const s = po.summary;
   const rows = po.lines.map((l, i) => `
     <tr><td>${i + 1}</td><td><b>${esc(l.componentName)}</b><div class="muted">${esc(l.itemCode)}</div></td>
@@ -22,7 +22,11 @@ export const printPurchaseOrder = (po, companyName) => {
     .grand{font-size:16px;font-weight:700;border-top:2px solid #22497F;margin-top:4px;padding-top:8px!important}
     .sign{margin-top:60px;display:flex;justify-content:space-between}.sign div{border-top:1px solid #9CA3AF;width:220px;text-align:center;padding-top:6px;color:#6B7280}
     @media print{body{margin:12mm}}</style></head><body>
-    <div class="top"><div><h1>PURCHASE ORDER</h1><div class="muted">${esc(companyName || '')}</div></div>
+    <div class="top"><div>${company.logoUrl ? `<img src="${esc(company.logoUrl)}" alt="" style="max-height:54px;max-width:220px;display:block;margin-bottom:8px">` : ''}
+    <h1>PURCHASE ORDER</h1><div style="font-weight:600;margin-top:2px">${esc(companyName || '')}</div>
+    ${company.address ? `<div class="muted">${esc(company.address)}</div>` : ''}
+    ${[company.phone, company.email].filter(Boolean).length ? `<div class="muted">${esc([company.phone, company.email].filter(Boolean).join(' · '))}</div>` : ''}
+    ${company.taxNumber ? `<div class="muted">GSTIN / Tax no: ${esc(company.taxNumber)}</div>` : ''}</div>
     <div style="text-align:right"><div style="font-size:18px;font-weight:700">${esc(s.poNumber)}</div>
     <div class="muted">Date: ${fmtDate(s.orderDate)}</div><div class="muted">Expected: ${fmtDate(s.expectedDate)}</div>
     <div class="muted">Status: ${esc(statusMeta(s.status).label)}</div></div></div>

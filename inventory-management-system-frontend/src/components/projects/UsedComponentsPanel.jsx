@@ -10,6 +10,7 @@ import DataTable from '../common/DataTable';
 import { MetricCard, SearchBar } from '../ui';
 import { formatCurrency } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
+import { formatDate, formatShortDateTime } from '../../utils/dates';
 
 const REASON_STYLE = {
   USED: { fg: colors.primary, bg: colors.primarySoft },
@@ -17,8 +18,8 @@ const REASON_STYLE = {
   OTHER: { fg: colors.warning, bg: colors.warningSoft },
 };
 const GENERAL = 'general';
-const dateLabel = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
-const timeLabel = (v) => (v ? new Date(v).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const dateLabel = (v) => formatDate(v);
+const timeLabel = (v) => formatShortDateTime(v);
 
 export const ReasonChip = ({ reason, label }) => {
   const s = REASON_STYLE[reason] || REASON_STYLE.USED;

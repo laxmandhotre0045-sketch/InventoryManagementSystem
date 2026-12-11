@@ -15,8 +15,9 @@ import { P } from '../../auth/permissions';
 import { StatusBadge } from '../ui';
 import { formatCurrency } from '../../utils/currency';
 import { colors, fade } from '../../theme/tokens';
+import { formatDateTime } from '../../utils/dates';
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (iso) => formatDateTime(iso);
 const who = (name, login) => name || login || '—';
 
 /** One step of the story, with a dot on a vertical line. */

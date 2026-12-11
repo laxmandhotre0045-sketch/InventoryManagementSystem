@@ -9,9 +9,10 @@ import { getProjects } from '../../api/projectApi';
 import { recordUsedComponent, USAGE_REASONS } from '../../api/usedComponentApi';
 import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { colors } from '../../theme/tokens';
+import { companyToday } from '../../utils/dates';
 
 const GENERAL = 'general';
-const todayLocal = () => new Date().toLocaleDateString('en-CA'); // yyyy-mm-dd in the browser's time zone
+const todayLocal = () => companyToday(); // yyyy-mm-dd in the company's time zone
 
 /**
  * Records units of a component as used, broken/damaged or taken out for another reason.

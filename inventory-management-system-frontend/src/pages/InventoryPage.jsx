@@ -10,13 +10,13 @@ import { getLocations, getPartLocations } from '../api/warehouseApi';
 import DataTable from '../components/common/DataTable';
 import { PageHeader, StatusBadge } from '../components/ui';
 import { colors } from '../theme/tokens';
+import { formatDate } from '../utils/dates';
 
 /**
  * Audit timestamps come from createdAt — the moment the movement was recorded —
  * not transactionDate, which is date-only and cannot show a time.
  */
-const auditDate = (v) =>
-  (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const auditDate = (v) => formatDate(v);
 
 const auditTime = (v) =>
   (v ? new Date(v).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '—');
