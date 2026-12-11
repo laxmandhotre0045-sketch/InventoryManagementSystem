@@ -16,6 +16,7 @@ import { adjustStock, getMovements, getStockReasons, getStockSummary } from '../
 import { getLocations, getPartLocations } from '../api/warehouseApi';
 import { formatCurrency } from '../utils/currency';
 import { colors } from '../theme/tokens';
+import { formatDateTime } from '../utils/dates';
 
 const isoDay = (d) => {
   const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -24,9 +25,7 @@ const isoDay = (d) => {
 const today = () => isoDay(new Date());
 const daysAgo = (n) => isoDay(new Date(Date.now() - n * 86400000));
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, {
-  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-}) : '—');
+const when = (iso) => formatDateTime(iso);
 
 const REASON_COLORS = {
   OPENING: 'default', PURCHASE: 'success', PURCHASE_RESTORED: 'success', PROJECT_PURCHASE: 'success',

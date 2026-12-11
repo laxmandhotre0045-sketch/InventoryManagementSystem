@@ -10,9 +10,10 @@ import { createPurchaseOrder, getSupplierList, updatePurchaseOrder } from '../..
 import { formatCurrency } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
 import { errorText } from './poStatus';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 let keySeq = 0;
-const blankLine = () => ({ key: ++keySeq, component: null, quantity: 1, unitPrice: '', taxPercent: 18 });
+const blankLine = (tax = 18) => ({ key: ++keySeq, component: null, quantity: 1, unitPrice: '', taxPercent: tax });
 
 const lineAmount = (l) => {
   const base = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
@@ -24,13 +25,15 @@ const lineAmount = (l) => {
  * null for a new one; `prefill` can seed lines ([{ component, quantity, unitPrice }]).
  */
 const PurchaseOrderFormDialog = ({ open, order, prefill, onClose, onSaved }) => {
+  // New lines start at the company's default tax rate (Settings → Inventory).
+  const tax = useCompanyPrefs().prefs.defaultTaxRate ?? 18;
   const [suppliers, setSuppliers] = useState([]);
   const [locations, setLocations] = useState([]);
   const [supplier, setSupplier] = useState(null);
   const [expectedDate, setExpectedDate] = useState('');
   const [warehouseId, setWarehouseId] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState([blankLine()]);
+  const [lines, setLines] = useState(() => [blankLine(tax)]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -57,7 +60,7 @@ const PurchaseOrderFormDialog = ({ open, order, prefill, onClose, onSaved }) => 
       setExpectedDate(d.toISOString().slice(0, 10));
       setWarehouseId('');
       setNotes('');
-      setLines(prefill?.length ? prefill.map((p) => ({ ...blankLine(), ...p })) : [blankLine()]);
+      setLines(prefill?.length ? prefill.map((p) => ({ ...blankLine(tax), ...p })) : [blankLine(tax)]);
     }
   }, [open, order, prefill]);
 
@@ -196,7 +199,7 @@ const PurchaseOrderFormDialog = ({ open, order, prefill, onClose, onSaved }) => 
           </Table>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mt: 1.5, flexWrap: 'wrap', gap: 2 }}>
-          <Button startIcon={<Plus size={15} />} onClick={() => setLines((ls) => [...ls, blankLine()])}>Add line</Button>
+          <Button startIcon={<Plus size={15} />} onClick={() => setLines((ls) => [...ls, blankLine(tax)])}>Add line</Button>
           <Box sx={{ minWidth: 260, p: 1.5, borderRadius: 2, bgcolor: colors.primarySoft }}>
             {[['Subtotal', totals.sub], ['Tax', totals.tax]].map(([k, v]) => (
               <Box key={k} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', color: colors.textSecondary }}>

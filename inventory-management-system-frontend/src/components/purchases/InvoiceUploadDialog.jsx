@@ -10,7 +10,7 @@ import { getEquipment } from '../../api/equipmentApi';
 import { getComponentCategories } from '../../api/componentCategoryApi';
 import PhoneScanDialog from './PhoneScanDialog';
 import InventoryPathEditor from './InventoryPathEditor';
-import { formatCurrency, CURRENCY_SYMBOL } from '../../utils/currency';
+import { formatCurrency, currencySymbol, currencyCode } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.csv,.txt,application/pdf,image/jpeg,image/png,text/csv';
@@ -189,7 +189,7 @@ const InvoiceUploadDialog = ({ open, onClose, components, onCreated, projectId, 
       supplierName: ex.supplierName || '', supplierAddress: ex.supplierAddress || '',
       gstNumber: ex.gstNumber || '', invoiceNumber: ex.invoiceNumber || '', invoiceDate: ex.invoiceDate || '',
       purchaseOrderNumber: ex.purchaseOrderNumber || '', placeOfSupply: ex.placeOfSupply || '',
-      paymentTerms: ex.paymentTerms || '', currency: ex.currency || 'INR',
+      paymentTerms: ex.paymentTerms || '', currency: ex.currency || currencyCode(),
       subTotal: ex.subTotal ?? 0, taxAmount: ex.taxAmount ?? 0, shippingCharges: ex.shippingCharges ?? 0,
       discountTotal: ex.discountTotal ?? 0, otherCharges: ex.otherCharges ?? 0,
       grandTotal: ex.grandTotal ?? 0, finalInvoiceAmount: ex.finalInvoiceAmount ?? 0,
@@ -560,7 +560,7 @@ const InvoiceUploadDialog = ({ open, onClose, components, onCreated, projectId, 
                               onChange={(e) => setLine(i, { quantity: e.target.value })} disabled={!isActionable} />
                           </Grid>
                           <Grid item xs={4} sm={2.5}>
-                            <TextField fullWidth size="small" label={`Unit Price (${CURRENCY_SYMBOL})`} type="number" value={l.unitPrice}
+                            <TextField fullWidth size="small" label={`Unit Price (${currencySymbol()})`} type="number" value={l.unitPrice}
                               onChange={(e) => setLine(i, { unitPrice: e.target.value })} disabled={!isActionable} />
                           </Grid>
                           <Grid item xs={4} sm={2.5}>

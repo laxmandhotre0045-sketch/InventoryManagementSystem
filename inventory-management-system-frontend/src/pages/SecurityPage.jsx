@@ -17,6 +17,7 @@ import {
   startTwoFactorSetup,
 } from '../api/authApi';
 import { colors, tints } from '../theme/tokens';
+import { formatDateTime } from '../utils/dates';
 
 const EVENT_LABELS = {
   OK: ['Signed in', 'success'],
@@ -42,9 +43,7 @@ const errorText = (err, fallback) => {
   return data?.message || fallback;
 };
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, {
-  day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-}) : '—');
+const when = (iso) => formatDateTime(iso);
 
 /** Section card with an icon, title, description and actions on the right. */
 const Section = ({ icon: Icon, tone = 'blue', title, description, status, actions, children }) => (

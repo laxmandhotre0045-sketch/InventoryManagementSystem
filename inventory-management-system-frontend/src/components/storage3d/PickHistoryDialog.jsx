@@ -6,9 +6,10 @@ import { ChevronDown, Download, History } from 'lucide-react';
 import { getPicks } from '../../api/storagePickApi';
 import { downloadPicksCsv } from './pickCsv';
 import { colors } from '../../theme/tokens';
+import { formatDateTime } from '../../utils/dates';
 
 const PAGE = 20;
-const when = (d) => (d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const when = (d) => formatDateTime(d, '');
 
 /** Every confirmed pick, newest first: who took what, when, from which drawer, for which job. */
 const PickHistoryDialog = ({ open, onClose }) => {

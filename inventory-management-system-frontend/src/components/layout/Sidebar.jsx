@@ -12,6 +12,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
 import BrandLogo from '../ui/BrandLogo';
 import { colors, layout } from '../../theme/tokens';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 const DRAWER_WIDTH = layout.sidebarWidth;
 const COLLAPSED_WIDTH = layout.sidebarCollapsedWidth;
@@ -47,6 +48,7 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isCollapsed = collapsed && !isMobile;
+  const { prefs: { logoUrl } } = useCompanyPrefs();
   const width = isCollapsed ? COLLAPSED_WIDTH : DRAWER_WIDTH;
 
   // Only the pages this user's role can open.
@@ -71,7 +73,15 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
           borderBottom: `1px solid ${colors.border}`,
         }}
       >
-        {isCollapsed ? (
+        {logoUrl ? (
+          // The company's own logo (Settings → Company) replaces the product mark.
+          <Box
+            component="img"
+            src={logoUrl}
+            alt="Company logo"
+            sx={{ maxHeight: isCollapsed ? 34 : 40, maxWidth: isCollapsed ? 44 : 200, width: 'auto', objectFit: 'contain', display: 'block' }}
+          />
+        ) : isCollapsed ? (
           <Box
             component="img"
             src="/sensovibe-mark.svg"

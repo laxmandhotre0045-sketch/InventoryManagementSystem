@@ -12,13 +12,14 @@ import { useAuth } from '../../auth/AuthContext';
 import { P } from '../../auth/permissions';
 import ChartCard from '../ui/ChartCard';
 import AnimatedNumber from '../ui/AnimatedNumber';
-import { formatCurrency } from '../../utils/currency';
+import { formatCurrency, formatCompact } from '../../utils/currency';
 import { colors, fade } from '../../theme/tokens';
+import { formatShortDate } from '../../utils/dates';
 
 const ABC_COLORS = { A: '#3466B5', B: '#3C8C6A', C: '#C08536' };
 const pop = keyframes`from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; }`;
 const glow = keyframes`0%,100% { box-shadow: 0 0 0 0 rgba(193,82,74,.0); } 50% { box-shadow: 0 0 0 6px rgba(193,82,74,.12); }`;
-const compact = (v) => (v >= 1e5 ? `₹${(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `₹${(v / 1e3).toFixed(1)}k` : `₹${Math.round(v)}`);
+const compact = (v) => formatCompact(v);
 
 /** Live action tiles: what needs doing today, each a shortcut. */
 const ActionTile = ({ icon: Icon, label, value, color, to, hint, urgent, delay }) => {
@@ -54,7 +55,7 @@ const InsightsRow = () => {
     if (showPo) getPurchaseOrders({}).then(setPo).catch(() => setPo(false));
   }, [showReports, showPo]);
 
-  const trend = a ? a.trend.map((p) => ({ d: new Date(p.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), in: Number(p.inValue), out: Number(p.outValue) })) : [];
+  const trend = a ? a.trend.map((p) => ({ d: formatShortDate(p.date), in: Number(p.inValue), out: Number(p.outValue) })) : [];
   const abc = a ? a.abc.classes.filter((c) => c.parts > 0).map((c) => ({ name: `Class ${c.cls}`, cls: c.cls, value: c.parts, share: c.valueShare })) : [];
   const stats = po?.stats;
 

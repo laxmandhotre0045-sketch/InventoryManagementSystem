@@ -54,6 +54,7 @@ public class SettingsInitializer implements CommandLineRunner {
             new Seed("inventory.defaultLowStockThreshold", "10", "INVENTORY", "number", "Default Low-Stock Threshold"),
             new Seed("inventory.autoGenerateItemCodes", "true", "INVENTORY", "boolean", "Auto-Generate Item Codes"),
             new Seed("inventory.allowNegativeStock", "false", "INVENTORY", "boolean", "Allow Negative Stock"),
+            new Seed("inventory.defaultTaxRate", "18", "INVENTORY", "number", "Default Tax Rate (%)"),
 
             // Notification Settings
             new Seed("notifications.lowStockAlerts", "true", "NOTIFICATIONS", "boolean", "Low-Stock Alerts"),

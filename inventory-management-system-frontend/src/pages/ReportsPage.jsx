@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatShortDate, formatDate } from '../utils/dates';
 import {
   Box, Grid, Card, Typography, Button, Tabs, Tab, ToggleButtonGroup, ToggleButton, Table, TableHead, TableRow,
   TableCell, TableBody, LinearProgress, Alert, Tooltip,
@@ -15,7 +16,7 @@ import {
 } from 'recharts';
 import { getAnalytics } from '../api/reportApi';
 import { PageHeader, MetricCard, ChartCard, AnimatedNumber, EmptyState } from '../components/ui';
-import { formatCurrency } from '../utils/currency';
+import { formatCurrency, formatCompact } from '../utils/currency';
 import { colors, fade } from '../theme/tokens';
 
 const ABC_COLORS = { A: '#3466B5', B: '#3C8C6A', C: '#C08536' };
@@ -28,14 +29,8 @@ const REASON_LABEL = {
 
 const rise = keyframes`from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; }`;
 
-const compact = (n) => {
-  const v = Number(n) || 0;
-  if (Math.abs(v) >= 1e7) return `₹${(v / 1e7).toFixed(1)}Cr`;
-  if (Math.abs(v) >= 1e5) return `₹${(v / 1e5).toFixed(1)}L`;
-  if (Math.abs(v) >= 1e3) return `₹${(v / 1e3).toFixed(1)}k`;
-  return `₹${Math.round(v)}`;
-};
-const shortDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+const compact = (n) => formatCompact(n);
+const shortDate = (d) => formatShortDate(d);
 
 const downloadCsv = (name, rows) => {
   if (!rows.length) return;
@@ -288,7 +283,7 @@ const DeadStock = ({ a }) => {
               <TableCell><Typography sx={{ fontSize: '0.8125rem', fontWeight: 600 }}>{d.componentName}</Typography><Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted }}>{d.itemCode}</Typography></TableCell>
               <TableCell>{d.category}</TableCell>
               <TableCell align="right">{d.onHand}</TableCell>
-              <TableCell sx={{ color: d.lastOut ? undefined : colors.textMuted }}>{d.lastOut ? new Date(d.lastOut).toLocaleDateString('en-IN') : 'Never'}</TableCell>
+              <TableCell sx={{ color: d.lastOut ? undefined : colors.textMuted }}>{d.lastOut ? formatDate(d.lastOut) : 'Never'}</TableCell>
               <TableCell>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Box sx={{ flex: 1, height: 8, borderRadius: 4, bgcolor: colors.border, overflow: 'hidden' }}>

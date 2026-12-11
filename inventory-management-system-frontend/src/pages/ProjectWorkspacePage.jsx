@@ -27,8 +27,9 @@ import UseComponentDialog from '../components/projects/UseComponentDialog';
 import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
-import { formatCurrency } from '../utils/currency';
+import { formatCurrency, currencySymbol } from '../utils/currency';
 import { colors, fade } from '../theme/tokens';
+import { formatDate } from '../utils/dates';
 
 const SOURCE = {
   BOUGHT: { label: 'Bought', fg: colors.success, bg: colors.successSoft, hint: 'Bought for this project (stock was added)' },
@@ -37,7 +38,7 @@ const SOURCE = {
 };
 
 const projectStatus = (s) => ({ ACTIVE: 'active', COMPLETED: 'completed', ON_HOLD: 'pending' }[s] || 'default');
-const dateLabel = (v) => (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 const path = (r) => [r.category, r.type, r.value].filter(Boolean).join(' › ');
 
 const SourceChip = ({ source }) => {
@@ -185,7 +186,7 @@ const AddComponentDialog = ({ open, onClose, project, onAdded, notify }) => {
             <TextField label="Quantity" type="number" required value={qty} onChange={(e) => setQty(e.target.value)}
               inputProps={{ min: 1 }} error={tooMany}
               helperText={tooMany ? `Only ${free} free in stock` : mode === 'RESERVED' && picked ? `Up to ${free}` : ' '} />
-            <TextField label="Price per unit (₹)" type="number" value={price} onChange={(e) => setPrice(e.target.value)}
+            <TextField label={`Price per unit (${currencySymbol()})`} type="number" value={price} onChange={(e) => setPrice(e.target.value)}
               inputProps={{ min: 0, step: '0.01' }}
               helperText={mode === 'BOUGHT' ? 'What was paid — also updates the component’s price' : 'Defaults to the component’s price'} />
           </Box>

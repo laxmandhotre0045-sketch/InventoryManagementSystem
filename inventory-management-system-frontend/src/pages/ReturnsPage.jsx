@@ -15,13 +15,14 @@ import ProgressRing from '../components/ui/ProgressRing';
 import NewReturnDialog from '../components/returns/NewReturnDialog';
 import ReturnDrawer from '../components/returns/ReturnDrawer';
 import { KIND_META, REASON_COLORS, RETURN_STATUS } from '../components/returns/returnStatus';
-import { formatCurrency } from '../utils/currency';
+import { formatCurrency, formatCompact } from '../utils/currency';
 import { colors, fade } from '../theme/tokens';
+import { formatShortDate } from '../utils/dates';
 
 const rise = keyframes`from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; }`;
 const pulse = keyframes`0%, 100% { box-shadow: 0 0 0 0 rgba(201,138,46,.45); } 50% { box-shadow: 0 0 0 5px rgba(201,138,46,0); }`;
-const compact = (v) => (Math.abs(v) >= 100000 ? `₹${(v / 100000).toFixed(1)}L` : Math.abs(v) >= 1000 ? `₹${(v / 1000).toFixed(1)}k` : `₹${Math.round(v)}`);
-const day = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '');
+const compact = (v) => formatCompact(v);
+const day = (d) => formatShortDate(d);
 const daysSince = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : 0);
 
 const FILTERS = [

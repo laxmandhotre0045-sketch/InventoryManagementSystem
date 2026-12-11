@@ -6,6 +6,7 @@ import Sidebar, { DRAWER_WIDTH, COLLAPSED_WIDTH } from './Sidebar';
 import ShortcutsDialog from '../common/ShortcutsDialog';
 import useHotkeys from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 // Each page fades in and rises 8px when the route changes. `backwards` fill (not
 // `both`) matters: once the animation ends no transform is left on the wrapper, so
@@ -51,6 +52,8 @@ const Layout = () => {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const sidebarWidth = collapsed ? COLLAPSED_WIDTH : DRAWER_WIDTH;
   const location = useLocation();
+  // Subscribing re-renders every page when currency / date settings change.
+  useCompanyPrefs();
   const navigate = useNavigate();
 
   const openPalette = useCallback(() => { setShortcutsOpen(false); setPaletteOpen(true); }, []);
@@ -98,7 +101,7 @@ const Layout = () => {
         {/* Spacer for the fixed navbar */}
         <Box sx={{ height: layout.navbarHeight }} />
         {/* Keyed by pathname so the enter animation replays on every route change. */}
-        <Box key={location.pathname} sx={{ p: { xs: 2, md: 3 }, maxWidth: 1440, mx: 'auto', ...routeEnterSx }}>
+        <Box key={location.pathname} sx={{ p: { xs: 2, md: 3, xl: 4 }, width: '100%', ...routeEnterSx }}>
           <Outlet />
         </Box>
       </Box>

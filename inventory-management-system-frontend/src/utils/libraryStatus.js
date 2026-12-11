@@ -1,3 +1,4 @@
+import { formatDate as formatCompanyDate } from './dates';
 // Maps Library-specific statuses onto the existing StatusBadge palette keys so the
 // Book Management module reuses the same visual language as Inventory without
 // introducing new colors. Returns props to spread into <StatusBadge {...} />.
@@ -34,9 +35,4 @@ export const availabilityBadge = (availability) =>
     : { status: 'out_of_stock', label: 'Unavailable' };
 
 // Short, locale-friendly date (e.g. "29 Jul 2026"); blank-safe.
-export const formatDate = (value) => {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-};
+export const formatDate = (value) => formatCompanyDate(value);

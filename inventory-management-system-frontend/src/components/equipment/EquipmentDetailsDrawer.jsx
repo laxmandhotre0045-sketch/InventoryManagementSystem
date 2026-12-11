@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import SpecificationsEditor from '../common/SpecificationsEditor';
 import { StatusBadge } from '../ui';
 import { colors } from '../../theme/tokens';
+import { formatDate } from '../../utils/dates';
 
-const dateLabel = (v) =>
-  (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 
 const Fact = ({ label, children }) => (
   <Box sx={{ minWidth: 0 }}>

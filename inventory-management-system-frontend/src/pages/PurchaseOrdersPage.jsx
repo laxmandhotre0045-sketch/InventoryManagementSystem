@@ -24,8 +24,9 @@ import PurchaseOrderFormDialog from '../components/purchaseOrders/PurchaseOrderF
 import ReceivePoDialog from '../components/purchaseOrders/ReceivePoDialog';
 import { printPurchaseOrder } from '../components/purchaseOrders/printPurchaseOrder';
 import { PIPELINE, PO_STATUS, errorText, fmtDate, statusMeta } from '../components/purchaseOrders/poStatus';
-import { formatCurrency } from '../utils/currency';
+import { formatCurrency, formatCompact } from '../utils/currency';
 import { colors } from '../theme/tokens';
+import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 
 const flow = keyframes`
   from { background-position: 0 0; }
@@ -38,9 +39,7 @@ const rise = keyframes`
 
 const compactMoney = (n) => {
   const v = Number(n) || 0;
-  if (v >= 1e7) return `₹${(v / 1e7).toFixed(2)} Cr`;
-  if (v >= 1e5) return `₹${(v / 1e5).toFixed(2)} L`;
-  return formatCurrency(v);
+  return v >= 1e5 ? formatCompact(v, 2) : formatCurrency(v);
 };
 
 /** The order pipeline as connected stages; each stage is a filter. Arrows animate while work is in flight. */
@@ -94,6 +93,7 @@ const Pipeline = ({ byStatus, active, onPick }) => {
 
 const PurchaseOrdersPage = () => {
   const { can, companyName } = useAuth();
+  const { prefs } = useCompanyPrefs();
   const canEdit = can(P.PURCHASES_EDIT);
   const canApprove = can(P.PURCHASES_APPROVE);
   const navigate = useNavigate();
@@ -378,7 +378,7 @@ const PurchaseOrdersPage = () => {
             if (ok) { setSelected(null); setDetail(null); }
           },
         })}
-        onPrint={() => printPurchaseOrder(detail, companyName)}
+        onPrint={() => printPurchaseOrder(detail, companyName, prefs)}
       />
 
       <PurchaseOrderFormDialog

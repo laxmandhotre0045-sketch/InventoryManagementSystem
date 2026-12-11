@@ -16,8 +16,9 @@ import FaultDetailsDrawer from '../components/faults/FaultDetailsDrawer';
 import { ChartCard, MetricCard, PageHeader, StatusBadge } from '../components/ui';
 import { formatCurrency } from '../utils/currency';
 import { colors } from '../theme/tokens';
+import { formatDateTime } from '../utils/dates';
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (iso) => formatDateTime(iso);
 
 /**
  * Faults & replacements: every faulty part and piece of equipment — who found it, what was

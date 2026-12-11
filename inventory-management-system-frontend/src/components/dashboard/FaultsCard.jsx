@@ -9,6 +9,7 @@ import ReportFaultDialog from '../faults/ReportFaultDialog';
 import { ChartCard, StatusBadge } from '../ui';
 import { formatCurrency } from '../../utils/currency';
 import { colors, fade } from '../../theme/tokens';
+import { formatShortDate } from '../../utils/dates';
 
 const ago = (iso) => {
   if (!iso) return '';
@@ -18,7 +19,7 @@ const ago = (iso) => {
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
-  return d < 30 ? `${d} d ago` : new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return d < 30 ? `${d} d ago` : formatShortDate(iso);
 };
 
 const Stat = ({ value, label, color }) => (

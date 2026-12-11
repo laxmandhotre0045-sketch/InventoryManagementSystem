@@ -26,14 +26,15 @@ import { printPartLabels } from '../utils/printPartLabels';
 import { locateIn3dPath } from '../utils/location';
 import { formatCurrency } from '../utils/currency';
 import { colors, fade } from '../theme/tokens';
+import { formatShortDateTime, formatDate, formatShortDate } from '../utils/dates';
 
 const rise = keyframes`from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; }`;
 const glow = keyframes`0%, 100% { opacity: .55; } 50% { opacity: 1; }`;
 
 const getInsights = (id) => axiosClient.get(`/components/${id}/insights`).then((r) => r.data);
-const day = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—');
-const dayYear = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
-const when = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const day = (d) => formatShortDate(d, '—');
+const dayYear = (d) => formatDate(d);
+const when = (d) => formatShortDateTime(d);
 const ago = (d) => {
   if (!d) return 'never';
   const n = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);

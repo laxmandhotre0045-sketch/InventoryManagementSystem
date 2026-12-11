@@ -10,9 +10,9 @@ import { getPurchaseDetails } from '../../api/purchaseApi';
 import { StatusBadge, EmptyState } from '../ui';
 import { formatCurrency } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
+import { formatDate } from '../../utils/dates';
 
-const dateLabel = (v) =>
-  (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 
 const Fact = ({ label, children }) => (
   <Box sx={{ minWidth: 0 }}>

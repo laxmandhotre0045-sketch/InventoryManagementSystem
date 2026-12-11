@@ -21,6 +21,7 @@ import { P } from '../../auth/permissions';
 import CommandPalette, { Kbd } from '../common/CommandPalette';
 import { modKeyLabel } from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
+import { formatDate, companyNow } from '../../utils/dates';
 
 const ROUTE_TITLES = {
   '/dashboard': 'Dashboard',
@@ -99,7 +100,7 @@ const Navbar = ({
   const pageKey = Object.keys(ROUTE_TITLES).find((k) => location.pathname.startsWith(k));
   const pageTitle = ROUTE_TITLES[pageKey] || 'Overview';
   const initial = (email || 'U').charAt(0).toUpperCase();
-  const todayLabel = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const todayLabel = formatDate(companyNow());
 
   // Global search hands the term to the Components page, which owns the real
   // catalogue filter (code, name, category, location).

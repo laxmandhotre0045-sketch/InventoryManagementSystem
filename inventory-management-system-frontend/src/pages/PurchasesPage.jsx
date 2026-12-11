@@ -23,10 +23,10 @@ const emptyForm = {
   supplierName: '', invoiceNumber: '', purchaseDate: '', remarks: '', items: [{ ...emptyItem }],
 };
 
-import { formatCurrency as currency, CURRENCY_SYMBOL } from '../utils/currency';
+import { formatCurrency as currency, currencySymbol } from '../utils/currency';
+import { formatDate } from '../utils/dates';
 
-const dateLabel = (v) =>
-  (v ? new Date(v).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const dateLabel = (v) => formatDate(v);
 
 const PurchasesPage = () => {
   const [rows, setRows] = useState([]);
@@ -313,7 +313,7 @@ const PurchasesPage = () => {
                   onChange={(e) => updateItem(index, 'quantity', e.target.value)} />
               </Grid>
               <Grid item xs={6} sm={3}>
-                <TextField label={`Unit Price (${CURRENCY_SYMBOL})`} type="number" fullWidth size="small" value={item.unitPrice}
+                <TextField label={`Unit Price (${currencySymbol()})`} type="number" fullWidth size="small" value={item.unitPrice}
                   onChange={(e) => updateItem(index, 'unitPrice', e.target.value)} />
               </Grid>
               <Grid item xs={12} sm={2}>

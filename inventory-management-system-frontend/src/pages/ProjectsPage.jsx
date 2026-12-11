@@ -19,7 +19,7 @@ import ConfirmDialog from '../components/common/ConfirmDialog';
 import ProjectDetailsDrawer from '../components/projects/ProjectDetailsDrawer';
 import { PageHeader, StatusBadge, SearchBar } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
-import { CURRENCY_SYMBOL, formatCurrency } from '../utils/currency';
+import { currencySymbol, formatCurrency } from '../utils/currency';
 import { colors } from '../theme/tokens';
 
 const STATUSES = ['ACTIVE', 'COMPLETED', 'ON_HOLD'];
@@ -367,7 +367,7 @@ const ProjectsPage = () => {
               onChange={(e) => setForm({ ...form, priority: e.target.value })}>
               {PRIORITIES.map((p) => <MenuItem key={p} value={p}>{p.charAt(0) + p.slice(1).toLowerCase()}</MenuItem>)}
             </TextField></Grid>
-            <Grid item xs={12} sm={4}><TextField label={`Budget (${CURRENCY_SYMBOL})`} type="number" fullWidth
+            <Grid item xs={12} sm={4}><TextField label={`Budget (${currencySymbol()})`} type="number" fullWidth
               inputProps={{ min: 0, step: '0.01' }} placeholder="Optional"
               value={form.budget} onChange={(e) => setForm({ ...form, budget: e.target.value })} /></Grid>
           </Grid>

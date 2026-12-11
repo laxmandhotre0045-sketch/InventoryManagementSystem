@@ -12,8 +12,9 @@ import { newRequestId, reportFault } from '../../api/faultApi';
 import { useAuth } from '../../auth/AuthContext';
 import { P } from '../../auth/permissions';
 import { colors } from '../../theme/tokens';
+import { formatShortDateTime } from '../../utils/dates';
 
-const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const when = (iso) => formatShortDateTime(iso);
 const partLabel = (c) => (c ? `${c.componentName}${c.itemCode ? ` · ${c.itemCode}` : ''}` : '');
 const stockOf = (c) => (c?.quantity ?? 0);
 
