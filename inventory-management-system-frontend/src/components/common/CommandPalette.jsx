@@ -177,7 +177,7 @@ const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
     { id: 'switch-module', title: 'Switch module', subtitle: 'Back to the module picker', icon: ArrowLeftRight, keywords: 'library books modules', run: () => navigate('/modules') },
   ], [can, navigate, onCheckBom, onShowShortcuts]);
 
-  const openComponent = (c) => navigate(`/components?q=${encodeURIComponent(c.componentName || c.itemCode || '')}`);
+  const openComponent = (c) => (c.id ? navigate(`/components/${c.id}`) : navigate(`/components?q=${encodeURIComponent(c.componentName || c.itemCode || '')}`));
 
   const componentItem = (c, keyPrefix = 'c') => ({
     key: `${keyPrefix}-${c.id}`,

@@ -149,6 +149,13 @@ const ComponentsPage = () => {
     getComponentById(componentParam).then((res) => setDetail(res?.data || res)).catch(() => {});
     setSearchParams({}, { replace: true });
   }, [componentParam, setSearchParams]);
+  // The item page's "Edit" button opens /components?edit=ID.
+  const editParam = searchParams.get('edit');
+  useEffect(() => {
+    if (!editParam) return;
+    getComponentById(editParam).then((res) => { setEditRow(res?.data || res); setDialogOpen(true); }).catch(() => {});
+    setSearchParams({}, { replace: true });
+  }, [editParam, setSearchParams]);
   const [labelMenu, setLabelMenu] = useState(null);
 
   const queryParam = searchParams.get('q');
@@ -221,7 +228,7 @@ const ComponentsPage = () => {
       field: 'componentName', headerName: 'Name',
       render: (row) => (
         <Box>
-          <Box component="button" type="button" onClick={() => setDetail(row)}
+          <Box component="button" type="button" onClick={() => navigate(`/components/${row.id}`)}
             sx={{ all: 'unset', cursor: 'pointer', fontWeight: 600, '&:hover': { color: colors.primary, textDecoration: 'underline' } }}>
             {row.componentName}
           </Box>
