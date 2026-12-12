@@ -27,6 +27,8 @@ public class ComponentMapper {
                 .minimumQuantity(request.getMinimumQuantity())
                 .unitPrice(request.getUnitPrice())
                 .unit(request.getUnit())
+                .purchaseUnit(packUnit(request))
+                .purchaseFactor(packFactor(request))
                 .location(request.getLocation())
                 .rackNo(request.getRackNo())
                 .barcode(trimToNull(request.getBarcode()))
@@ -63,6 +65,8 @@ public class ComponentMapper {
                     .multiply(java.math.BigDecimal.valueOf(item.getQuantity())));
         }
         response.setUnit(item.getUnit());
+        response.setPurchaseUnit(item.getPurchaseUnit());
+        response.setPurchaseFactor(item.getPurchaseFactor());
         response.setLocation(item.getLocation());
         response.setRackNo(item.getRackNo());
         response.setBarcode(item.getBarcode());
@@ -101,6 +105,11 @@ public class ComponentMapper {
             item.setUnitPrice(request.getUnitPrice());
         }
         item.setUnit(request.getUnit());
+        // Packs (F12): only when sent, so older screens keep them; blank / 1 clears.
+        if (request.getPurchaseUnit() != null || request.getPurchaseFactor() != null) {
+            item.setPurchaseUnit(packUnit(request));
+            item.setPurchaseFactor(packFactor(request));
+        }
         item.setLocation(request.getLocation());
         item.setRackNo(request.getRackNo());
         // Only when sent: screens that predate the field must not wipe it. "" clears it.
@@ -124,5 +133,15 @@ public class ComponentMapper {
         if (request.getStatus() != null) {
             item.setStatus(request.getStatus());
         }
+    }
+
+    /** A pack needs both a name and a size above 1; otherwise the item is bought one by one. */
+    private static String packUnit(ComponentRequest r) {
+        String u = r.getPurchaseUnit() == null ? null : r.getPurchaseUnit().trim();
+        return u == null || u.isEmpty() || r.getPurchaseFactor() == null || r.getPurchaseFactor() <= 1 ? null : u;
+    }
+
+    private static Integer packFactor(ComponentRequest r) {
+        return packUnit(r) == null ? null : r.getPurchaseFactor();
     }
 }

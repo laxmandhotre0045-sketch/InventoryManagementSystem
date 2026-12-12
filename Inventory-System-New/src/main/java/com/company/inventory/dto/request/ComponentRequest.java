@@ -72,6 +72,15 @@ public class ComponentRequest {
     @Size(max = 50, message = "Unit must be at most 50 characters")
     private String unit;
 
+    @Schema(description = "Pack the item is bought in, e.g. reel; blank clears it", example = "reel")
+    @Size(max = 50)
+    private String purchaseUnit;
+
+    @Schema(description = "Stock units in one purchase pack; 0 or 1 clears it", example = "5000")
+    @jakarta.validation.constraints.Min(0)
+    @jakarta.validation.constraints.Max(1000000)
+    private Integer purchaseFactor;
+
     @Schema(description = "Warehouse storage location", example = "Rack A-12 / Bin 04")
     @Size(max = 120, message = "Location must be at most 120 characters")
     private String location;

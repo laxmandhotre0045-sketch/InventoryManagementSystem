@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
+  Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
 } from '@mui/material';
-import { Plus } from 'lucide-react';
+import { Package, Plus } from 'lucide-react';
+import useUnits from '../../hooks/useUnits';
 import { createComponent, updateComponent } from '../../api/componentApi';
 import { createComponentCategory } from '../../api/componentCategoryApi';
 import { formatCurrency as currency, currencySymbol } from '../../utils/currency';
@@ -15,6 +16,7 @@ import { missingRequired } from '../../utils/customFields';
 const emptyForm = {
   componentName: '', categoryId: '', type: '', value: '', quantity: 0, minimumQuantity: 0, unitPrice: '',
   location: '', rackNo: '', shelfNo: '', binNo: '', status: 'ACTIVE', description: '', barcode: '',
+  unit: 'pcs', purchaseUnit: '', purchaseFactor: '',
 };
 
 // Sentinel value for the "create a new category" row in the category dropdown.
@@ -40,6 +42,7 @@ const formFromRow = (row) => ({
   barcode: row.barcode || '',
   shelfNo: row.shelfNo ?? '', binNo: row.binNo ?? '',
   status: row.status || 'ACTIVE', description: row.description || '',
+  unit: row.unit || '', purchaseUnit: row.purchaseUnit || '', purchaseFactor: row.purchaseFactor ?? '',
 });
 
 /**
@@ -65,6 +68,9 @@ const ComponentFormDialog = ({
   // Custom fields (F8): definitions for items, and this item's values.
   const { fields: customFields, reload: reloadCustomFields } = useCustomFields('ITEM');
   const [custom, setCustom] = useState({});
+  // Units of measure (F12).
+  const { units } = useUnits(open);
+  const unitSymbols = units.map((u) => u.symbol);
 
   // Fill the form each time the dialog opens, for whichever row (or new item) it is for.
   useEffect(() => {
@@ -158,6 +164,10 @@ const ComponentFormDialog = ({
         // Blank shelf/bin = "on the rack, exact bin not recorded" — shown on the rack in 3D.
         shelfNo: form.shelfNo === '' || form.shelfNo == null ? null : Number(form.shelfNo),
         binNo: form.binNo === '' || form.binNo == null ? null : Number(form.binNo),
+        unit: form.unit?.trim() || null,
+        // A pack needs a name and a size above 1; otherwise both are cleared.
+        purchaseUnit: form.purchaseUnit?.trim() && Number(form.purchaseFactor) > 1 ? form.purchaseUnit.trim() : '',
+        purchaseFactor: form.purchaseUnit?.trim() && Number(form.purchaseFactor) > 1 ? Number(form.purchaseFactor) : 0,
         // Only the fields this company defines; blank clears a value.
         customFields: Object.fromEntries(customFields.map((f) => [f.key, custom[f.key] ?? ''])),
       };
@@ -293,6 +303,46 @@ const ComponentFormDialog = ({
                     : `Stock value: ${currency(Number(form.unitPrice || 0) * Number(form.quantity || 0))}`
                 }
               />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <Autocomplete
+                freeSolo options={unitSymbols} value={form.unit || ''}
+                onInputChange={(_, v) => setForm((f) => ({ ...f, unit: v }))}
+                renderOption={(props, o) => {
+                  const u = units.find((x) => x.symbol === o);
+                  return <li {...props} key={o}><b>{o}</b>{u && u.name !== o && <Box component="span" sx={{ color: colors.textMuted, ml: 1 }}>{u.name}</Box>}</li>;
+                }}
+                renderInput={(params) => <TextField {...params} label="Unit" helperText="What the quantity counts: pcs, m, kg…" inputProps={{ ...params.inputProps, maxLength: 50 }} />}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <Box sx={{ p: 1.5, borderRadius: 2, border: `1px dashed ${colors.border}`, bgcolor: colors.canvas }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
+                  <Package size={16} color={colors.primary} />
+                  <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>Bought in packs?</Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted }}>Optional — e.g. resistors bought in reels of 5000</Typography>
+                </Box>
+                <Grid container spacing={1.5}>
+                  <Grid item xs={6}>
+                    <Autocomplete
+                      freeSolo size="small" options={unitSymbols.filter((s) => s !== form.unit)} value={form.purchaseUnit || ''}
+                      onInputChange={(_, v) => setForm((f) => ({ ...f, purchaseUnit: v }))}
+                      renderInput={(params) => <TextField {...params} label="Pack" placeholder="reel, box…" inputProps={{ ...params.inputProps, maxLength: 50 }} />}
+                    />
+                  </Grid>
+                  <Grid item xs={6}>
+                    <TextField size="small" fullWidth type="number" label={`${form.unit || 'Units'} per pack`} inputProps={{ min: 2, max: 1000000 }}
+                      value={form.purchaseFactor} onChange={(e) => setForm({ ...form, purchaseFactor: e.target.value })} />
+                  </Grid>
+                </Grid>
+                {form.purchaseUnit?.trim() && Number(form.purchaseFactor) > 1 && (
+                  <Typography sx={{ fontSize: '0.75rem', color: colors.primary, fontWeight: 600, mt: 1 }}>
+                    1 {form.purchaseUnit.trim()} = {Number(form.purchaseFactor).toLocaleString()} {form.unit || 'units'}
+                    {form.unitPrice !== '' && form.unitPrice !== null && ` · ${currency(Number(form.unitPrice) * Number(form.purchaseFactor))} per ${form.purchaseUnit.trim()}`}
+                    {' '}· reorder suggestions are rounded up to whole {form.purchaseUnit.trim()}s
+                  </Typography>
+                )}
+              </Box>
             </Grid>
             <Grid item xs={12}><TextField label="Description" fullWidth multiline rows={2} value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })} /></Grid>

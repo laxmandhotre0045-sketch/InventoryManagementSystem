@@ -95,6 +95,14 @@ public class ComponentItem extends TenantScoped {
     @Column(length = 50)
     private String unit;
 
+    /** Pack it is bought in, e.g. "reel" (F12). Null when bought one by one. */
+    @Column(name = "purchase_unit", length = 50)
+    private String purchaseUnit;
+
+    /** How many stock units one purchase pack holds, e.g. 5000. */
+    @Column(name = "purchase_factor")
+    private Integer purchaseFactor;
+
     /** Warehouse storage location, e.g. "Rack A-12 / Bin 04". */
     @Column(length = 120)
     private String location;

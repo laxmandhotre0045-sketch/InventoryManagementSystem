@@ -65,7 +65,7 @@ public class ReorderService {
         Timestamp since = Timestamp.valueOf(LocalDateTime.now().minusDays(WINDOW_DAYS));
         String sql = "SELECT c.id, c.component_name, c.item_code, c.unit, COALESCE(c.quantity,0) AS qty, "
                 + "COALESCE(c.minimum_quantity,0) AS minq, c.max_quantity, c.reorder_qty, c.lead_time_days, "
-                + "c.preferred_supplier_id, c.unit_price, cat.name AS category, "
+                + "c.preferred_supplier_id, c.unit_price, c.purchase_unit, c.purchase_factor, cat.name AS category, "
                 + "COALESCE(u.used,0) AS used, COALESCE(o.open_qty,0) AS on_order, COALESCE(o.draft_qty,0) AS in_draft, "
                 + "(SELECT p.supplier_id FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id "
                 + "  WHERE pi.component_id = c.id AND p.supplier_id IS NOT NULL ORDER BY p.purchase_date DESC, p.id DESC LIMIT 1) AS last_supplier, "
@@ -100,7 +100,10 @@ public class ReorderService {
             double daily = used / (double) WINDOW_DAYS;
             Double daysLeft = daily > 0 ? Math.max(0, qty) / daily : null;
 
-            Plan plan = plan(qty, min, max, fixed, lead, daily, daysLeft, onOrder);
+            Plan raw = plan(qty, min, max, fixed, lead, daily, daysLeft, onOrder);
+            Integer pack = (Integer) rs.getObject("purchase_factor");
+            String packUnit = rs.getString("purchase_unit");
+            Plan plan = new Plan(raw.risk(), raw.needsOrder(), roundToPack(raw.suggested(), pack));
 
             Number pref = (Number) rs.getObject("preferred_supplier_id");
             Number last = (Number) rs.getObject("last_supplier");
@@ -112,7 +115,8 @@ public class ReorderService {
                     Math.round(daily * 100.0) / 100.0, daysLeft == null ? null : Math.round(daysLeft * 10.0) / 10.0,
                     plan.risk, plan.needsOrder, plan.suggested, supplierId,
                     supplierId == null ? null : supplierNames.get(supplierId), price,
-                    price == null ? null : price.multiply(BigDecimal.valueOf(plan.suggested))));
+                    price == null ? null : price.multiply(BigDecimal.valueOf(plan.suggested)),
+                    pack != null && pack > 1 ? packUnit : null, pack != null && pack > 1 ? pack : null));
         }, company, since, company, company);
 
         items.sort(Comparator.comparingInt((Suggestion s) -> riskOrder(s.risk()))
@@ -129,6 +133,12 @@ public class ReorderService {
     }
 
     record Plan(String risk, boolean needsOrder, int suggested) {
+    }
+
+    /** Items bought in packs (F12) are suggested in whole packs: 7000 pcs of a 5000-reel → 10000. */
+    static int roundToPack(int qty, Integer pack) {
+        if (qty <= 0 || pack == null || pack <= 1) return qty;
+        return (int) Math.min(Integer.MAX_VALUE, ((long) qty + pack - 1) / pack * pack);
     }
 
     /** The reorder rule, kept pure so it can be tested on its own. */

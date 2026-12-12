@@ -352,6 +352,16 @@ const ReorderPlannerPage = () => {
                       <TextField size="small" type="number" value={qty[s.componentId] ?? ''} sx={{ width: 84 }} inputProps={{ min: 0 }}
                         onChange={(e) => setQty((x) => ({ ...x, [s.componentId]: e.target.value }))} />
                     ) : s.suggestedQty}
+                    {s.purchaseFactor > 1 && (() => {
+                      const q = Number(qty[s.componentId] ?? s.suggestedQty) || 0;
+                      const packs = q / s.purchaseFactor;
+                      const whole = Number.isInteger(packs);
+                      return (
+                        <Typography sx={{ fontSize: '0.625rem', fontWeight: 600, mt: 0.25, color: whole ? colors.primary : colors.warning }}>
+                          {whole ? `= ${packs} ${s.purchaseUnit}${packs === 1 ? '' : 's'}` : `${Math.floor(packs)} ${s.purchaseUnit}s + ${q % s.purchaseFactor} loose`}
+                        </Typography>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                     {s.unitPrice != null ? formatCurrency(Number(s.unitPrice) * Number(qty[s.componentId] || 0)) : '—'}
