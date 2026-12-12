@@ -22,6 +22,7 @@ import CommandPalette, { Kbd } from '../common/CommandPalette';
 import { modKeyLabel } from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
 import { formatDate, companyNow } from '../../utils/dates';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 const ROUTE_TITLES = {
   '/dashboard': 'Dashboard',
@@ -43,6 +44,7 @@ const Navbar = ({
   paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
 }) => {
   const { email, role, roleName, logout, companyName, can } = useAuth();
+  const { moduleOn } = useCompanyPrefs();
   const { mode, toggle: toggleMode } = useColorMode();
   const location = useLocation();
   const navigate = useNavigate();
@@ -259,10 +261,12 @@ const Navbar = ({
             </Typography>
           </Box>
           <Divider />
-          <MenuItem onClick={() => { setAnchorEl(null); navigate('/modules'); }}>
-            <ListItemIcon><LayoutGrid size={18} /></ListItemIcon>
-            Switch Module
-          </MenuItem>
+          {moduleOn('LIBRARY') && (
+            <MenuItem onClick={() => { setAnchorEl(null); navigate('/modules'); }}>
+              <ListItemIcon><LayoutGrid size={18} /></ListItemIcon>
+              Switch Module
+            </MenuItem>
+          )}
           {can(SETTINGS_ACCESS) && (
             <MenuItem onClick={() => { setAnchorEl(null); navigate('/settings'); }}>
               <ListItemIcon><Settings size={18} /></ListItemIcon>

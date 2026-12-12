@@ -15,6 +15,7 @@ import useDebouncedValue from '../../hooks/useDebouncedValue';
 import { modKeyLabel } from '../../hooks/useHotkeys';
 import { formatLocation, locateIn3dPath } from '../../utils/location';
 import { colors, radii } from '../../theme/tokens';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 /**
  * Global command palette (Ctrl/⌘ + K).
@@ -123,7 +124,9 @@ const SectionLabel = ({ children }) => (
 const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
   const navigate = useNavigate();
   const { can } = useAuth();
-  const allowed = (p) => !p.perm || can(p.perm);
+  const { pathOn } = useCompanyPrefs();
+  // Hidden when the user lacks the permission or the company switched the module off.
+  const allowed = (p) => (!p.perm || can(p.perm)) && pathOn(p.path);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   const [query, setQuery] = useState('');
@@ -167,15 +170,15 @@ const CommandPalette = ({ open, onClose, onCheckBom, onShowShortcuts }) => {
 
   // ---- Build the item list -----------------------------------------------------------
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pages = useMemo(() => PAGES.filter(allowed), [can]);
+  const pages = useMemo(() => PAGES.filter(allowed), [can, pathOn]);
 
   const actions = useMemo(() => [
-    { id: 'open-3d', title: 'Open 3D storage', subtitle: 'Walk the racks and find a drawer', icon: BoxIcon, keywords: 'storage racks locate find', run: () => navigate('/storage-3d') },
+    ...(!pathOn('/storage-3d') ? [] : [{ id: 'open-3d', title: 'Open 3D storage', subtitle: 'Walk the racks and find a drawer', icon: BoxIcon, keywords: 'storage racks locate find', run: () => navigate('/storage-3d') }]),
     { id: 'check-bom', title: 'Check a BOM file', subtitle: 'Upload a BOM / Excel to see what is in stock', icon: FileSpreadsheet, keywords: 'bom excel upload availability', run: () => (onCheckBom ? onCheckBom() : navigate('/components')) },
     ...(can(P.STOCK_ADJUST) ? [{ id: 'record-movement', title: 'Record stock movement', subtitle: 'Stock in or stock out', icon: Boxes, keywords: 'inventory stock in out issue receive', run: () => navigate('/inventory') }] : []),
     { id: 'shortcuts', title: 'Keyboard shortcuts', subtitle: 'See every shortcut', icon: Keyboard, keywords: 'help hotkeys keys', run: () => onShowShortcuts?.() },
-    { id: 'switch-module', title: 'Switch module', subtitle: 'Back to the module picker', icon: ArrowLeftRight, keywords: 'library books modules', run: () => navigate('/modules') },
-  ], [can, navigate, onCheckBom, onShowShortcuts]);
+    ...(pathOn('/library') ? [{ id: 'switch-module', title: 'Switch module', subtitle: 'Back to the module picker', icon: ArrowLeftRight, keywords: 'library books modules', run: () => navigate('/modules') }] : []),
+  ], [can, navigate, onCheckBom, onShowShortcuts, pathOn]);
 
   const openComponent = (c) => (c.id ? navigate(`/components/${c.id}`) : navigate(`/components?q=${encodeURIComponent(c.componentName || c.itemCode || '')}`));
 

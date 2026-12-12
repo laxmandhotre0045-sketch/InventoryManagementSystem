@@ -12,6 +12,7 @@ import axiosClient from '../api/axiosClient';
 import { useAuth } from '../auth/AuthContext';
 import BrandLogo from '../components/ui/BrandLogo';
 import { colors, fade } from '../theme/tokens';
+import { MODULES } from '../config/modules';
 
 const slide = keyframes`from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; }`;
 const pop = keyframes`0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; }`;
@@ -334,6 +335,16 @@ const WelcomePage = () => {
                       </Box>
                     ))}
                   </Box>
+                  {industry?.modulesOff?.length > 0 && (
+                    <Box sx={{ mt: 2, p: 1.5, borderRadius: 2, border: `1px dashed ${colors.border}`, display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
+                      <Typography sx={{ fontSize: '0.8125rem', fontWeight: 650, mr: 0.5 }}>Kept simple for {industry.label.toLowerCase()}:</Typography>
+                      {MODULES.filter((m) => industry.modulesOff.includes(m.key)).map((m) => (
+                        <Chip key={m.key} size="small" icon={<m.icon size={13} />} label={`${m.label} off`}
+                          sx={{ bgcolor: fade(m.color, 0.08), color: colors.textSecondary, '& .MuiChip-icon': { color: m.color } }} />
+                      ))}
+                      <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted, width: '100%' }}>Turn any of them on later in Settings → Modules.</Typography>
+                    </Box>
+                  )}
                 </>
               )}
             </Box>

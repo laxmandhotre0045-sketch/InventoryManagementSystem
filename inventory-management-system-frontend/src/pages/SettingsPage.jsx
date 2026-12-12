@@ -7,7 +7,7 @@ import {
 import {
   Settings as SettingsIcon, Building2, SlidersHorizontal, Boxes, Bell,
   DatabaseBackup, Users, Save, Plus, Trash2, Download, Upload, ShieldCheck,
-  Pencil, KeyRound, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy,
+  Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy,
 } from 'lucide-react';
 import { getSettings, updateSettings } from '../api/settingsApi';
 import {
@@ -22,6 +22,8 @@ import { getRoles } from '../api/roleApi';
 import { P } from '../auth/permissions';
 import RolesManager from '../components/settings/RolesManager';
 import CompanyBrandCard from '../components/settings/CompanyBrandCard';
+import ModulesManager from '../components/settings/ModulesManager';
+import { useSearchParams } from 'react-router-dom';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { CURRENCIES, symbolFor } from '../utils/currency';
 import { DATE_FORMATS } from '../utils/dates';
@@ -38,7 +40,7 @@ const CATEGORY_META = {
   BACKUP: { label: 'Backup', icon: DatabaseBackup, desc: 'Data backup configuration.' },
 };
 // Tab order; "USERS" and "TEAM" are synthetic tabs handled separately.
-const TAB_ORDER = ['COMPANY', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
+const TAB_ORDER = ['COMPANY', 'MODULES', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
@@ -608,6 +610,7 @@ const SettingsPage = () => {
   const [values, setValues] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(0);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
 
@@ -644,6 +647,14 @@ const SettingsPage = () => {
   );
 
   // Guard against the selected index falling outside the list (e.g. tabs load in).
+  // ?tab=modules (from the "switched off" page) opens that tab once the tabs are known.
+  const wantedTab = searchParams.get('tab');
+  useEffect(() => {
+    if (!wantedTab) return;
+    const i = tabs.indexOf(wantedTab.toUpperCase());
+    if (i >= 0) setTab(i);
+  }, [wantedTab, tabs]);
+
   const activeKey = tabs[Math.min(tab, Math.max(tabs.length - 1, 0))];
 
   // Picking a currency also fills in its usual symbol (still editable).
@@ -721,6 +732,7 @@ const SettingsPage = () => {
               if (c === 'USERS') meta = { label: 'Users', icon: Users };
               else if (c === 'ROLES') meta = { label: 'Roles & Permissions', icon: ShieldCheck };
               else if (c === 'TEAM') meta = { label: 'Team Members', icon: UsersRound };
+              else if (c === 'MODULES') meta = { label: 'Modules', icon: Blocks };
               else meta = CATEGORY_META[c];
               const Icon = meta.icon;
               return <Tab key={c} icon={<Icon size={17} />} iconPosition="start" label={meta.label} />;
@@ -732,6 +744,8 @@ const SettingsPage = () => {
               <UsersManager notify={notify} />
             ) : activeKey === 'ROLES' ? (
               <RolesManager notify={notify} />
+            ) : activeKey === 'MODULES' ? (
+              <ModulesManager notify={notify} />
             ) : activeKey === 'TEAM' ? (
               <TeamMembersManager notify={notify} />
             ) : activeKey === 'BACKUP' ? (

@@ -20,9 +20,17 @@ public class ApiVersionConfig implements WebMvcConfigurer {
     private static final String CONTROLLER_BASE_PACKAGE = "com.company.inventory.controller";
 
     private final ApiProperties apiProperties;
+    private final com.company.inventory.modules.ModuleGuard moduleGuard;
 
-    public ApiVersionConfig(ApiProperties apiProperties) {
+    public ApiVersionConfig(ApiProperties apiProperties, com.company.inventory.modules.ModuleGuard moduleGuard) {
         this.apiProperties = apiProperties;
+        this.moduleGuard = moduleGuard;
+    }
+
+    /** Switched-off modules (F6) are refused before any controller runs. */
+    @Override
+    public void addInterceptors(org.springframework.web.servlet.config.annotation.InterceptorRegistry registry) {
+        registry.addInterceptor(moduleGuard);
     }
 
     @Override

@@ -62,7 +62,7 @@ const PurchaseOrderFormDialog = ({ open, order, prefill, onClose, onSaved }) => 
       setNotes('');
       setLines(prefill?.length ? prefill.map((p) => ({ ...blankLine(tax), ...p })) : [blankLine(tax)]);
     }
-  }, [open, order, prefill]);
+  }, [open, order, prefill, tax]);
 
   const totals = useMemo(() => {
     let sub = 0;

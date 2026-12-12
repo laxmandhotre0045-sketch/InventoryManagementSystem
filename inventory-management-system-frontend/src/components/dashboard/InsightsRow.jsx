@@ -15,6 +15,7 @@ import AnimatedNumber from '../ui/AnimatedNumber';
 import { formatCurrency, formatCompact } from '../../utils/currency';
 import { colors, fade } from '../../theme/tokens';
 import { formatShortDate } from '../../utils/dates';
+import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 
 const ABC_COLORS = { A: '#3466B5', B: '#3C8C6A', C: '#C08536' };
 const pop = keyframes`from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; }`;
@@ -41,19 +42,22 @@ const ActionTile = ({ icon: Icon, label, value, color, to, hint, urgent, delay }
   );
 };
 
-const InsightsRow = () => {
+const InsightsRow = ({ lowCount = 0, outCount = 0 }) => {
   const { can } = useAuth();
+  const { moduleOn } = useCompanyPrefs();
   const showReports = can(P.REPORTS_VIEW);
-  const showPo = can(P.PURCHASES_VIEW);
+  // Reorder planning and purchase orders belong to one module (F6).
+  const poModule = moduleOn('PURCHASE_ORDERS');
+  const showPo = can(P.PURCHASES_VIEW) && poModule;
   const [a, setA] = useState(null);
   const [plan, setPlan] = useState(null);
   const [po, setPo] = useState(null);
 
   useEffect(() => {
     if (showReports) getAnalytics(30).then(setA).catch(() => setA(false));
-    getReorderPlan().then(setPlan).catch(() => setPlan(false));
+    if (poModule) getReorderPlan().then(setPlan).catch(() => setPlan(false));
     if (showPo) getPurchaseOrders({}).then(setPo).catch(() => setPo(false));
-  }, [showReports, showPo]);
+  }, [showReports, showPo, poModule]);
 
   const trend = a ? a.trend.map((p) => ({ d: formatShortDate(p.date), in: Number(p.inValue), out: Number(p.outValue) })) : [];
   const abc = a ? a.abc.classes.filter((c) => c.parts > 0).map((c) => ({ name: `Class ${c.cls}`, cls: c.cls, value: c.parts, share: c.valueShare })) : [];
@@ -117,10 +121,16 @@ const InsightsRow = () => {
       <Grid item xs={12} sm={showReports ? 6 : 12} lg={showReports ? 4 : 12}>
         <ChartCard title="Action centre" subtitle="What needs you today">
           <Box sx={{ display: 'grid', gap: 1 }}>
-            {plan === null ? <Skeleton variant="rounded" height={52} /> : plan && (
+            {!poModule && (
+              <>
+                <ActionTile icon={Sparkles} label="Low on stock" value={lowCount} color={colors.warning} to="/components" delay={0} hint="At or below their reorder point" />
+                <ActionTile icon={AlarmClock} label="Out of stock" value={outCount} color={colors.danger} to="/components" delay={0.08} hint="Nothing left on hand" urgent />
+              </>
+            )}
+            {poModule && (plan === null ? <Skeleton variant="rounded" height={52} /> : plan && (
               <ActionTile icon={Sparkles} label="Parts to reorder" value={plan.needsOrder} color={colors.warning} to="/reorder" delay={0}
                 hint={`${plan.out} out of stock · ${plan.critical} critical`} urgent={plan.out > 0} />
-            )}
+            ))}
             {showPo && (po === null ? <Skeleton variant="rounded" height={52} /> : stats && (
               <>
                 <ActionTile icon={Hourglass} label="Orders awaiting approval" value={stats.awaitingApproval} color="#6B5CA5" to="/purchase-orders?status=DRAFT" delay={0.08} hint="Drafts to review and approve" />
