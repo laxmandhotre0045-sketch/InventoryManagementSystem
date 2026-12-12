@@ -4,7 +4,7 @@ import { keyframes } from '@mui/system';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, Hourglass, AlarmClock, Truck, ArrowRight, Layers } from 'lucide-react';
 import {
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip as RTooltip, PieChart, Pie, Cell,
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, PieChart, Pie, Cell,
 } from 'recharts';
 import { getAnalytics } from '../../api/reportApi';
 import { getPurchaseOrders, getReorderPlan } from '../../api/purchaseOrderApi';
@@ -70,18 +70,20 @@ const InsightsRow = ({ lowCount = 0, outCount = 0 }) => {
           <ChartCard title="Stock flow · 30 days" subtitle={a ? `${formatCurrency(a.summary.inValue)} in · ${formatCurrency(a.summary.outValue)} out` : 'Value received vs issued'}>
             {a ? (
               <Box sx={{ height: 255 }}>
-                <ResponsiveContainer>
-                  <AreaChart data={trend} margin={{ left: -10, right: 4, top: 6 }}>
-                    <defs>
-                      <linearGradient id="dIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.success} stopOpacity={0.5} /><stop offset="100%" stopColor={colors.success} stopOpacity={0} /></linearGradient>
-                      <linearGradient id="dOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={colors.danger} stopOpacity={0.45} /><stop offset="100%" stopColor={colors.danger} stopOpacity={0} /></linearGradient>
-                    </defs>
+                <Box sx={{ display: 'flex', gap: 2, mb: 0.5, fontSize: '0.72rem', color: colors.textMuted }}>
+                  {[['Received', colors.success], ['Issued', colors.danger]].map(([l, c]) => (
+                    <Box key={l} sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}><Box sx={{ width: 9, height: 9, borderRadius: 0.5, bgcolor: c }} />{l}</Box>
+                  ))}
+                </Box>
+                <ResponsiveContainer height={232}>
+                  <BarChart data={trend} margin={{ left: -10, right: 4, top: 6 }} barGap={1} barCategoryGap="22%">
+                    <CartesianGrid vertical={false} stroke={colors.border} strokeDasharray="3 3" />
                     <XAxis dataKey="d" tick={{ fontSize: 10, fill: colors.textMuted }} axisLine={false} tickLine={false} minTickGap={24} />
                     <YAxis tickFormatter={compact} tick={{ fontSize: 10, fill: colors.textMuted }} axisLine={false} tickLine={false} width={50} />
-                    <RTooltip formatter={(v, n) => [formatCurrency(v), n === 'in' ? 'Received' : 'Issued']} />
-                    <Area type="monotone" dataKey="in" stroke={colors.success} strokeWidth={2} fill="url(#dIn)" animationDuration={1400} />
-                    <Area type="monotone" dataKey="out" stroke={colors.danger} strokeWidth={2} fill="url(#dOut)" animationDuration={1400} />
-                  </AreaChart>
+                    <RTooltip cursor={{ fill: fade(colors.primary, 0.06) }} formatter={(v, n) => [formatCurrency(v), n === 'in' ? 'Received' : 'Issued']} />
+                    <Bar dataKey="in" fill={colors.success} radius={[3, 3, 0, 0]} maxBarSize={12} animationDuration={1200} />
+                    <Bar dataKey="out" fill={colors.danger} radius={[3, 3, 0, 0]} maxBarSize={12} animationDuration={1200} />
+                  </BarChart>
                 </ResponsiveContainer>
               </Box>
             ) : <Skeleton variant="rounded" height={255} />}
@@ -93,22 +95,29 @@ const InsightsRow = ({ lowCount = 0, outCount = 0 }) => {
           <ChartCard title="ABC classes" subtitle="Parts by value impact">
             {a ? (
               abc.length ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', height: 255 }}>
-                  <Box sx={{ width: 130, height: 150, position: 'relative' }}>
+                <Box sx={{ height: 255, display: 'flex', flexDirection: 'column' }}>
+                  <Box sx={{ height: 130, position: 'relative' }}>
                     <ResponsiveContainer>
                       <PieChart>
-                        <Pie data={abc} dataKey="value" innerRadius={40} outerRadius={64} paddingAngle={3} stroke="none" animationDuration={1100}>
+                        <Pie data={abc} dataKey="value" innerRadius={42} outerRadius={62} paddingAngle={3} stroke="none" animationDuration={1100}>
                           {abc.map((c) => <Cell key={c.cls} fill={ABC_COLORS[c.cls]} />)}
                         </Pie>
+                        <RTooltip formatter={(v, n) => [`${v} parts`, n]} />
                       </PieChart>
                     </ResponsiveContainer>
-                    <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}><Layers size={20} color={colors.textMuted} /></Box>
+                    <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}><Layers size={20} color={colors.textMuted} /></Box>
                   </Box>
-                  <Box sx={{ flex: 1 }}>
+                  <Box sx={{ mt: 1.25, display: 'grid', gap: 1 }}>
                     {abc.map((c) => (
-                      <Box key={c.cls} sx={{ mb: 1 }}>
-                        <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: ABC_COLORS[c.cls] }}>{c.name}</Typography>
-                        <Typography sx={{ fontSize: '0.6875rem', color: colors.textSecondary }}>{c.value} parts · {Math.round(c.share)}% of value</Typography>
+                      <Box key={c.cls}>
+                        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
+                          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: ABC_COLORS[c.cls], flexShrink: 0 }} />
+                          <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, flex: 1 }}>{c.name} <Box component="span" sx={{ color: colors.textMuted, fontWeight: 500 }}>· {c.value} parts</Box></Typography>
+                          <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: ABC_COLORS[c.cls] }}>{Math.round(c.share)}%</Typography>
+                        </Box>
+                        <Box sx={{ height: 4, mt: 0.4, borderRadius: 9, bgcolor: fade(ABC_COLORS[c.cls], 0.14) }}>
+                          <Box sx={{ height: '100%', width: `${Math.max(2, c.share)}%`, borderRadius: 9, bgcolor: ABC_COLORS[c.cls], transition: 'width 1s' }} />
+                        </Box>
                       </Box>
                     ))}
                   </Box>
