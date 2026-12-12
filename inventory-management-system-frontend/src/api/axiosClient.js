@@ -76,6 +76,11 @@ axiosClient.interceptors.response.use(
     const url = error.config?.url || '';
     const signInStep = /\/auth\/(login|signup|forgot-password|reset-password)/.test(url);
     if (error.response?.status === 401 && logoutHandler && !signInStep) logoutHandler();
+    // A plan limit (F7): let the global upgrade dialog explain it.
+    const code = error.response?.data?.code;
+    if (error.response?.status === 402 && (code === 'PLAN_LIMIT' || code === 'PLAN_MODULE')) {
+      window.dispatchEvent(new CustomEvent('sv-plan-limit', { detail: error.response.data }));
+    }
     return Promise.reject(error);
   }
 );

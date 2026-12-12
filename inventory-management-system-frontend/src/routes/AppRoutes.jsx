@@ -24,6 +24,7 @@ const SuppliersPage = lazy(() => import('../pages/SuppliersPage'));
 const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const InventoryReportPage = lazy(() => import('../pages/InventoryReportPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
+const BillingPage = lazy(() => import('../pages/BillingPage'));
 const NotificationsPage = lazy(() => import('../pages/NotificationsPage'));
 // The 3D page's data request starts together with its (large, three.js) code download.
 const Storage3DPage = lazy(() => { prefetchRackLayout(); return import('../pages/Storage3DPage'); });
@@ -249,6 +250,10 @@ const AppRoutes = () => {
         <Route
           path="settings"
           element={<RoleRoute perm={SETTINGS_ACCESS}><Suspense fallback={<PageFallback />}><SettingsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="billing"
+          element={<RoleRoute perm={SETTINGS_ACCESS}><Suspense fallback={<PageFallback />}><BillingPage /></Suspense></RoleRoute>}
         />
       </Route>
 

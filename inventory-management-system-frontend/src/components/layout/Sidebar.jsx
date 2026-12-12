@@ -4,7 +4,7 @@ import {
 } from '@mui/material';
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
-  ShoppingCart, Store, BarChart3, Settings, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText, MapPinned, ClipboardList, Sparkles, ClipboardCheck, ShieldAlert,
+  ShoppingCart, Store, BarChart3, Settings, Gem, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText, MapPinned, ClipboardList, Sparkles, ClipboardCheck, ShieldAlert,
   Undo2, FileSpreadsheet,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -39,6 +39,7 @@ const menuItems = [
   { label: 'Import / Export', path: '/import-export', icon: FileSpreadsheet, perm: P.COMPONENTS_VIEW },
   { label: 'Audit Log', path: '/audit-log', icon: ScrollText, perm: P.AUDIT_VIEW },
   { label: 'Settings', path: '/settings', icon: Settings, perm: SETTINGS_ACCESS },
+  { label: 'Plan & Billing', path: '/billing', icon: Gem, perm: SETTINGS_ACCESS },
 ];
 
 const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {

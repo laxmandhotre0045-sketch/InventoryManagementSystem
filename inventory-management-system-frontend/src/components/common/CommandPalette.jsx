@@ -4,7 +4,7 @@ import { Box, Dialog, Fade, InputBase, CircularProgress, Typography, useMediaQue
 import {
   Search, CornerDownLeft, ArrowUp, ArrowDown, Box as BoxIcon, Clock, CircuitBoard,
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
-  BarChart3, Settings, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
+  BarChart3, Settings, Gem, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
   BookOpenCheck, ScrollText, MapPinned,
   ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2,
 } from 'lucide-react';
@@ -50,6 +50,7 @@ const PAGES = [
   { path: '/import-export', title: 'Import / Export', icon: FileSpreadsheet, keywords: 'excel csv xlsx upload import export template migrate tally zoho bulk opening stock', perm: P.COMPONENTS_VIEW },
   { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', perm: null },
   { path: '/settings', title: 'Settings', icon: Settings, keywords: 'preferences users configuration', perm: SETTINGS_ACCESS },
+  { path: '/billing', title: 'Plan & Billing', icon: Gem, keywords: 'subscription upgrade pricing invoice trial limits', perm: SETTINGS_ACCESS },
   { path: '/account/security', title: 'Security & sign-in', icon: ShieldCheck, keywords: 'password two-step 2fa authenticator devices sign out login history', perm: null },
 ];
 

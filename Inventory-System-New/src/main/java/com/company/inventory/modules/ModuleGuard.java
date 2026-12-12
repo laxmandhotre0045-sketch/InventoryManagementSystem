@@ -23,10 +23,12 @@ public class ModuleGuard implements HandlerInterceptor {
 
     private final ModuleService modules;
     private final ApiProperties api;
+    private final com.company.inventory.billing.BillingService billing;
 
-    public ModuleGuard(ModuleService modules, ApiProperties api) {
+    public ModuleGuard(ModuleService modules, ApiProperties api, com.company.inventory.billing.BillingService billing) {
         this.modules = modules;
         this.api = api;
+        this.billing = billing;
     }
 
     @Override
@@ -36,7 +38,18 @@ public class ModuleGuard implements HandlerInterceptor {
         String prefix = api.getPrefix();
         if (!path.startsWith(prefix)) return true;
         AppModule module = AppModule.forRequest(path.substring(prefix.length()), request.getMethod());
-        if (module == null || modules.isEnabled(module)) return true;
+        if (module == null) return true;
+        if (!billing.moduleInPlan(module)) {
+            com.company.inventory.billing.Plan needed = com.company.inventory.billing.Plan.cheapestWith(module);
+            response.setStatus(HttpStatus.PAYMENT_REQUIRED.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write("{\"success\":false,\"code\":\"PLAN_MODULE\",\"module\":\"" + module.name()
+                    + "\",\"plan\":\"" + needed.name() + "\",\"message\":\"" + module.label() + " is part of the "
+                    + needed.label() + " plan. Upgrade in Settings \\u2192 Plan & billing to use it.\"}");
+            return false;
+        }
+        if (modules.isEnabled(module)) return true;
 
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
