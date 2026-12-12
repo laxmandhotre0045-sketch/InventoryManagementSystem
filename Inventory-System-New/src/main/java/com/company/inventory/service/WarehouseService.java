@@ -49,6 +49,10 @@ public class WarehouseService {
     private final JdbcTemplate jdbc;
     private final WarehouseRepository repository;
     private final WarehouseDirectory directory;
+
+    /** Plan limits (F7); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.billing.BillingService billing;
     private final ComponentRepository componentRepository;
     private final InventoryTransactionRepository transactionRepository;
 
@@ -103,6 +107,7 @@ public class WarehouseService {
 
     @Transactional
     public Warehouse create(LocationRequest req) {
+        if (billing != null) billing.requireRoom(com.company.inventory.billing.Metric.LOCATIONS, 1);
         directory.defaultId(TenantContext.current()); // make sure the main store exists first
         String code = normaliseCode(req.code());
         if (repository.existsByCodeIgnoreCase(code)) {

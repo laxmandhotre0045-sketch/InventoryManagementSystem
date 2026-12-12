@@ -41,6 +41,19 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(ApiResponse.failure(ex.getMessage(), null), HttpStatus.BAD_REQUEST);
     }
 
+    /** A plan limit was reached (F7): 402 with enough detail for the app to offer an upgrade. */
+    @ExceptionHandler(com.company.inventory.billing.PlanLimitException.class)
+    public ResponseEntity<java.util.Map<String, Object>> handlePlanLimit(com.company.inventory.billing.PlanLimitException ex) {
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("success", false);
+        body.put("code", "PLAN_LIMIT");
+        body.put("message", ex.getMessage());
+        body.put("metric", ex.getMetric().name());
+        body.put("limit", ex.getLimit());
+        body.put("plan", ex.getPlan());
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(body);
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ApiResponse<Object>> handleTooManyRequests(TooManyRequestsException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Box, Button, Switch, Typography, Chip } from '@mui/material';
 import { keyframes } from '@mui/system';
-import { Save, RotateCcw, Blocks, Check } from 'lucide-react';
+import { Save, RotateCcw, Blocks, Check, Lock } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { updateSettings } from '../../api/settingsApi';
 import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 import { MODULES } from '../../config/modules';
@@ -17,15 +18,17 @@ const CORE = ['Dashboard', 'Components & categories', 'Stock in / out', 'Stock l
  * changes in them; their data is kept and comes back when the module is turned on.
  */
 const ModulesManager = ({ notify }) => {
-  const { reload, moduleOn } = useCompanyPrefs();
-  const initial = useMemo(() => Object.fromEntries(MODULES.map((m) => [m.key, moduleOn(m.key)])), [moduleOn]);
+  const { reload, switchOn, inPlan } = useCompanyPrefs();
+  const navigate = useNavigate();
+  const initial = useMemo(() => Object.fromEntries(MODULES.map((m) => [m.key, switchOn(m.key)])), [switchOn]);
   const [draft, setDraft] = useState(null);
   const state = draft || initial;
   const [saving, setSaving] = useState(false);
   const dirty = MODULES.some((m) => state[m.key] !== initial[m.key]);
-  const onCount = MODULES.filter((m) => state[m.key]).length;
+  const onCount = MODULES.filter((m) => state[m.key] && inPlan(m.key)).length;
 
-  const toggle = (key) => setDraft({ ...state, [key]: !state[key] });
+  // Modules outside the plan open Plan & billing instead of toggling.
+  const toggle = (key) => (inPlan(key) ? setDraft({ ...state, [key]: !state[key] }) : navigate('/billing'));
 
   const save = async () => {
     setSaving(true);
@@ -64,8 +67,9 @@ const ModulesManager = ({ notify }) => {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 1.5 }}>
         {MODULES.map((m, i) => {
-          const on = state[m.key];
-          const changed = on !== initial[m.key];
+          const locked = !inPlan(m.key);
+          const on = state[m.key] && !locked;
+          const changed = !locked && state[m.key] !== initial[m.key];
           return (
             <Box key={m.key} onClick={() => toggle(m.key)} role="switch" aria-checked={on} tabIndex={0}
               onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(m.key); } }}
@@ -82,10 +86,17 @@ const ModulesManager = ({ notify }) => {
                   <m.icon size={19} />
                 </Box>
                 <Typography sx={{ fontWeight: 700, fontSize: '0.9375rem', flex: 1, minWidth: 0 }}>{m.label}</Typography>
-                <Switch checked={on} size="small" onClick={(e) => e.stopPropagation()} onChange={() => toggle(m.key)}
-                  sx={{ '& .Mui-checked': { color: `${m.color} !important` }, '& .Mui-checked + .MuiSwitch-track': { bgcolor: `${m.color} !important` } }} />
+                {locked ? (
+                  <Chip size="small" icon={<Lock size={12} />} label={m.key === 'STORAGE_3D' || m.key === 'LIBRARY' ? 'Growth' : 'Starter'}
+                    sx={{ height: 22, fontSize: '0.6875rem', fontWeight: 700, bgcolor: fade(colors.warning, 0.14), color: colors.warning, '& .MuiChip-icon': { color: colors.warning } }} />
+                ) : (
+                  <Switch checked={on} size="small" onClick={(e) => e.stopPropagation()} onChange={() => toggle(m.key)}
+                    sx={{ '& .Mui-checked': { color: `${m.color} !important` }, '& .Mui-checked + .MuiSwitch-track': { bgcolor: `${m.color} !important` } }} />
+                )}
               </Box>
-              <Typography sx={{ fontSize: '0.78rem', color: colors.textSecondary, mt: 1.25, lineHeight: 1.45 }}>{m.desc}</Typography>
+              <Typography sx={{ fontSize: '0.78rem', color: colors.textSecondary, mt: 1.25, lineHeight: 1.45 }}>
+                {locked ? 'Not in your plan — click to see plans that include it.' : m.desc}
+              </Typography>
               {changed && (
                 <Chip size="small" label={on ? 'Will turn on' : 'Will turn off'}
                   sx={{ position: 'absolute', top: -10, right: 12, height: 20, fontSize: '0.6875rem', fontWeight: 700,

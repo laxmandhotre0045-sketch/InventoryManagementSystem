@@ -48,6 +48,24 @@ public class Company {
     @Column(name = "onboarded_at")
     private LocalDateTime onboardedAt;
 
+    // ---- F7 billing ----
+    /** FREE, STARTER, GROWTH or BUSINESS (see billing.Plan). */
+    @Column(length = 20)
+    private String plan;
+
+    /** TRIAL, ACTIVE or CANCELED (runs to the end of the paid period, then FREE). */
+    @Column(name = "plan_status", length = 20)
+    private String planStatus;
+
+    @Column(name = "billing_cycle", length = 10)
+    private String billingCycle;
+
+    @Column(name = "trial_ends_at")
+    private LocalDateTime trialEndsAt;
+
+    @Column(name = "current_period_end")
+    private LocalDateTime currentPeriodEnd;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -60,6 +78,12 @@ public class Company {
         updatedAt = createdAt;
         if (active == null) {
             active = Boolean.TRUE;
+        }
+        // Every new company starts on a 14-day trial of the Growth plan.
+        if (plan == null) {
+            plan = "GROWTH";
+            planStatus = "TRIAL";
+            trialEndsAt = createdAt.plusDays(14);
         }
     }
 

@@ -4,7 +4,7 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine, Moon, Sun,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine, Moon, Sun, Gem,
 } from 'lucide-react';
 import { useColorMode } from '../../theme/ColorModeContext';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -37,6 +37,7 @@ const ROUTE_TITLES = {
   '/reports': 'Reports',
   '/notifications': 'Notifications',
   '/settings': 'Settings',
+  '/billing': 'Plan & Billing',
 };
 
 const Navbar = ({
@@ -44,7 +45,7 @@ const Navbar = ({
   paletteOpen = false, onOpenPalette, onClosePalette, onShowShortcuts,
 }) => {
   const { email, role, roleName, logout, companyName, can } = useAuth();
-  const { moduleOn } = useCompanyPrefs();
+  const { moduleOn, prefs: { billing } } = useCompanyPrefs();
   const { mode, toggle: toggleMode } = useColorMode();
   const location = useLocation();
   const navigate = useNavigate();
@@ -152,6 +153,22 @@ const Navbar = ({
             >
               <Building2 size={14} style={{ flexShrink: 0 }} />
               <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }} noWrap>{companyName}</Typography>
+            </Box>
+          </Tooltip>
+        )}
+
+        {/* Trial countdown / plan nudge (F7) — owners only */}
+        {can(P.SETTINGS_MANAGE) && billing && (billing.status === 'TRIAL' || billing.status === 'PAST_DUE' || billing.plan === 'FREE') && (
+          <Tooltip title={billing.status === 'TRIAL' ? `Your ${billing.planLabel} trial ends in ${billing.daysLeft} day${billing.daysLeft === 1 ? '' : 's'}` : 'See plans'}>
+            <Box component="button" onClick={() => navigate('/billing')}
+              sx={{
+                display: { xs: 'none', md: 'inline-flex' }, alignItems: 'center', gap: 0.6, ml: 0.75, px: 1.1, py: 0.4, borderRadius: '999px',
+                border: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: '0.75rem', fontWeight: 700, color: '#fff',
+                background: billing.status === 'PAST_DUE' ? colors.danger : 'linear-gradient(90deg, #2F6DB5, #7E6CC4)',
+                boxShadow: '0 6px 16px -8px rgba(47,109,181,.8)', transition: 'transform .2s', '&:hover': { transform: 'translateY(-1px)' },
+              }}>
+              <Gem size={13} />
+              {billing.status === 'TRIAL' ? `Trial · ${billing.daysLeft}d left` : billing.status === 'PAST_DUE' ? 'Payment due' : 'Upgrade'}
             </Box>
           </Tooltip>
         )}

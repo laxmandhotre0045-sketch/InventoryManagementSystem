@@ -8,6 +8,7 @@ import useHotkeys from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
 import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
 import ModuleOff from '../common/ModuleOff';
+import UpgradeDialog from '../billing/UpgradeDialog';
 import { moduleForPath } from '../../config/modules';
 
 // Each page fades in and rises 8px when the route changes. `backwards` fill (not
@@ -111,6 +112,7 @@ const Layout = () => {
       </Box>
 
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <UpgradeDialog />
     </Box>
   );
 };

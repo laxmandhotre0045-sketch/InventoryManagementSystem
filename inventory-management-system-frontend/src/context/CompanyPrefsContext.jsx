@@ -19,6 +19,7 @@ const DEFAULTS = {
   currency: 'INR', currencySymbol: '₹', dateFormat: 'DD MMM YYYY', timezone: 'Asia/Kolkata',
   taxNumber: '', defaultTaxRate: 18, address: '', phone: '', email: '', website: '', logoUrl: null,
   modules: {},
+  billing: null,
 };
 
 const apply = (p) => {
@@ -40,7 +41,7 @@ const flatten = (grouped) => {
   return out;
 };
 
-const CompanyPrefsContext = createContext({ prefs: DEFAULTS, reload: () => {}, moduleOn: () => true, pathOn: () => true });
+const CompanyPrefsContext = createContext({ prefs: DEFAULTS, reload: () => {}, moduleOn: () => true, switchOn: () => true, inPlan: () => true, pathOn: () => true });
 
 export const CompanyPrefsProvider = ({ children }) => {
   const { token } = useAuth();
@@ -50,10 +51,12 @@ export const CompanyPrefsProvider = ({ children }) => {
 
   const reload = useCallback(async () => {
     try {
-      const [settingsRes, logoRes] = await Promise.all([
+      const [settingsRes, logoRes, billingRes] = await Promise.all([
         axiosClient.get('/settings'),
         axiosClient.get('/company/logo').catch(() => ({ data: { data: null } })),
+        axiosClient.get('/billing').catch(() => ({ data: { data: null } })),
       ]);
+      const b = billingRes.data?.data;
       const s = flatten(settingsRes.data?.data);
       const next = {
         currency: s['inventory.currency'] || DEFAULTS.currency,
@@ -69,6 +72,8 @@ export const CompanyPrefsProvider = ({ children }) => {
         logoUrl: logoRes.data?.data?.dataUrl || null,
         // Missing keys count as on, matching the server.
         modules: Object.fromEntries(MODULES.map((m) => [m.key, String(s[m.setting] ?? 'true') !== 'false'])),
+        // Plan summary (F7): which modules the plan leaves out, and the trial countdown.
+        billing: b ? { plan: b.plan, planLabel: b.planLabel, status: b.status, daysLeft: b.daysLeft, excludedModules: b.excludedModules || [] } : null,
       };
       apply(next);
       // The logo can be large, so it is not cached; everything else is.
@@ -87,10 +92,13 @@ export const CompanyPrefsProvider = ({ children }) => {
   }, [token, reload]);
 
   const value = useMemo(() => {
-    const moduleOn = (key) => prefs.modules?.[key] !== false;
+    // A module is usable when the company's plan includes it and its switch is on.
+    const inPlan = (key) => !(prefs.billing?.excludedModules || []).includes(key);
+    const switchOn = (key) => prefs.modules?.[key] !== false;
+    const moduleOn = (key) => inPlan(key) && switchOn(key);
     // Core pages are always on; module pages follow their switch.
     const pathOn = (path) => { const m = moduleForPath(path); return !m || moduleOn(m.key); };
-    return { prefs, reload, moduleOn, pathOn, loaded };
+    return { prefs, reload, moduleOn, switchOn, inPlan, pathOn, loaded };
   }, [prefs, reload, loaded]);
   return <CompanyPrefsContext.Provider value={value}>{children}</CompanyPrefsContext.Provider>;
 };

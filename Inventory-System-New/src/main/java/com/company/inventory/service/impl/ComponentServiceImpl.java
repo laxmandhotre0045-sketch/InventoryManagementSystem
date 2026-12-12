@@ -33,6 +33,10 @@ public class ComponentServiceImpl implements ComponentService {
 
     private final ComponentRepository componentRepository;
     private final ComponentMapper componentMapper;
+
+    /** Plan limits (F7); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.billing.BillingService billing;
     private final InventoryTransactionRepository transactionRepository;
     private final PurchaseItemRepository purchaseItemRepository;
     private final ProjectComponentUsageRepository projectComponentUsageRepository;
@@ -63,6 +67,7 @@ public class ComponentServiceImpl implements ComponentService {
 
     @Override
     public ComponentResponse createComponent(ComponentRequest request) {
+        if (billing != null) billing.requireRoom(com.company.inventory.billing.Metric.ITEMS, 1);
         componentRepository.findByComponentName(request.getComponentName())
                 .ifPresent(existing -> {
                     throw new IllegalArgumentException(duplicateMessage(existing));

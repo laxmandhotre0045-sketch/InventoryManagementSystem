@@ -110,6 +110,10 @@ public class DataImportService {
     private final InventoryTransactionRepository transactions;
     private final ItemCodeGenerator codes;
 
+    /** Plan limits (F7); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.billing.BillingService billing;
+
     public DataImportService(SpreadsheetReader reader, ComponentRepository components, ComponentCategoryRepository categories,
                              SupplierRepository suppliers, WarehouseRepository warehouseRepo, WarehouseService warehouses,
                              InventoryTransactionRepository transactions, ItemCodeGenerator codes) {
@@ -190,6 +194,7 @@ public class DataImportService {
             // the checks touch managed entities; make sure nothing of a dry run is ever written
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
         }
+        long itemsBefore = billing != null && ITEMS.equals(type) ? billing.used(com.company.inventory.billing.Metric.ITEMS) : -1;
         Ctx ctx = new Ctx(req, !req.dryRun());
         switch (type) {
             case ITEMS -> items(ctx);
@@ -205,6 +210,7 @@ public class DataImportService {
                 default -> errors++;
             }
         }
+        if (itemsBefore >= 0) billing.requireRoom(com.company.inventory.billing.Metric.ITEMS, creates, itemsBefore);
         return new RunResult(type, !req.dryRun(), ctx.results.size(), creates, updates, unchanged, errors,
                 new ArrayList<>(ctx.newCategories), ctx.results);
     }

@@ -76,7 +76,7 @@ public class SecurityConfig {
                         // ---- Everyone signed in -------------------------------------------
                         .requestMatchers(HttpMethod.GET,
                                 api + "/auth/me", api + "/dashboard/**", api + "/company", api + "/company/logo",
-                                api + "/notifications/**", api + "/settings/**").authenticated()
+                                api + "/notifications/**", api + "/settings/**", api + "/billing").authenticated()
                         .requestMatchers(HttpMethod.PUT, api + "/notifications/**").authenticated()
                         // Each person's own password, two-step sign-in and devices.
                         .requestMatchers(api + "/auth/security", api + "/auth/security/**").authenticated()
@@ -88,7 +88,7 @@ public class SecurityConfig {
                                 .hasAuthority(perm(Permission.USERS_MANAGE))
 
                         // ---- Settings -----------------------------------------------------
-                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**", api + "/billing/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(HttpMethod.GET, api + "/team-members/**")
                                 .hasAnyAuthority(perm(Permission.PROJECTS_VIEW), perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(api + "/team-members/**")

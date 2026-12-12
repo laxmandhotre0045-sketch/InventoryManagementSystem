@@ -37,6 +37,10 @@ public class InvoiceExtractionServiceImpl implements InvoiceExtractionService {
     private final InvoiceExtractionRepository extractionRepository;
     private final InvoiceTotalsReconciler totalsReconciler;
     private final ObjectMapper objectMapper;
+
+    /** Plan limits (F7); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.billing.BillingService billing;
     private final com.company.inventory.service.ComponentClassifier classifier;
     private final com.company.inventory.repository.ComponentRepository componentRepository;
 
@@ -58,6 +62,10 @@ public class InvoiceExtractionServiceImpl implements InvoiceExtractionService {
 
     @Override
     public ExtractInvoiceResponse extractInvoice(MultipartFile file, String username) {
+        if (billing != null) {
+            billing.requireRoom(com.company.inventory.billing.Metric.AI_READS, 1);
+            billing.record(com.company.inventory.billing.Metric.AI_READS);
+        }
         // 1. Validate + store the file securely (PDF/JPG/JPEG/PNG, size-limited).
         String storedPath = fileStorageService.storeInvoice(file);
 
