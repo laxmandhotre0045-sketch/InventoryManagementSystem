@@ -7,7 +7,7 @@ import {
 import {
   Settings as SettingsIcon, Building2, SlidersHorizontal, Boxes, Bell,
   DatabaseBackup, Users, Save, Plus, Trash2, ShieldCheck,
-  Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy, FormInput,
+  Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy, FormInput, Ruler,
 } from 'lucide-react';
 import { getSettings, updateSettings } from '../api/settingsApi';
 import {
@@ -26,6 +26,7 @@ import ModulesManager from '../components/settings/ModulesManager';
 import CustomFieldsManager from '../components/settings/CustomFieldsManager';
 import SecurityCenter from '../components/settings/SecurityCenter';
 import BackupCenter from '../components/settings/BackupCenter';
+import UnitsManager from '../components/settings/UnitsManager';
 import { useSearchParams } from 'react-router-dom';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { CURRENCIES, symbolFor } from '../utils/currency';
@@ -43,7 +44,7 @@ const CATEGORY_META = {
   BACKUP: { label: 'Backup', icon: DatabaseBackup, desc: 'Data backup configuration.' },
 };
 // Tab order; "USERS" and "TEAM" are synthetic tabs handled separately.
-const TAB_ORDER = ['COMPANY', 'MODULES', 'FIELDS', 'USERS', 'ROLES', 'SECURITY', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
+const TAB_ORDER = ['COMPANY', 'MODULES', 'FIELDS', 'UNITS', 'USERS', 'ROLES', 'SECURITY', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
@@ -643,7 +644,7 @@ const SettingsPage = () => {
     () => TAB_ORDER.filter((c) => {
       if (c === 'USERS' || c === 'ROLES') return manageUsers;
       if (!manageSettings) return false;
-      if (c === 'TEAM' || c === 'FIELDS' || c === 'SECURITY' || c === 'BACKUP') return true;
+      if (c === 'TEAM' || c === 'FIELDS' || c === 'SECURITY' || c === 'BACKUP' || c === 'UNITS') return true;
       return grouped[c] && grouped[c].length;
     }),
     [grouped, manageUsers, manageSettings]
@@ -738,6 +739,7 @@ const SettingsPage = () => {
               else if (c === 'MODULES') meta = { label: 'Modules', icon: Blocks };
               else if (c === 'FIELDS') meta = { label: 'Custom Fields', icon: FormInput };
               else if (c === 'SECURITY') meta = { label: 'Security', icon: ShieldCheck };
+              else if (c === 'UNITS') meta = { label: 'Units', icon: Ruler };
               else meta = CATEGORY_META[c];
               const Icon = meta.icon;
               return <Tab key={c} icon={<Icon size={17} />} iconPosition="start" label={meta.label} />;
@@ -753,6 +755,8 @@ const SettingsPage = () => {
               <ModulesManager notify={notify} />
             ) : activeKey === 'FIELDS' ? (
               <CustomFieldsManager notify={notify} />
+            ) : activeKey === 'UNITS' ? (
+              <UnitsManager notify={notify} />
             ) : activeKey === 'SECURITY' ? (
               <SecurityCenter notify={notify} />
             ) : activeKey === 'TEAM' ? (

@@ -186,6 +186,9 @@ public class SecurityConfig {
                         // ---- Book library -------------------------------------------------
                         .requestMatchers(api + "/library/**").hasAuthority(perm(Permission.LIBRARY_ACCESS))
 
+                        // ---- Units of measure (F12): everyone reads them, admins change them --
+                        .requestMatchers(HttpMethod.GET, api + "/units").authenticated()
+
                         // Anything not listed above: administrators only (safe default for
                         // endpoints added later without a rule).
                         .requestMatchers(api + "/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))

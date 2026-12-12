@@ -22,7 +22,7 @@ public final class ReorderDtos {
                              int onHand, int reorderPoint, Integer maxQuantity, Integer reorderQty, Integer leadTimeDays,
                              int onOrder, int inDraft, int used90, double dailyUse, Double daysLeft, String risk,
                              boolean needsOrder, int suggestedQty, Long supplierId, String supplierName,
-                             BigDecimal unitPrice, BigDecimal value) {
+                             BigDecimal unitPrice, BigDecimal value, String purchaseUnit, Integer purchaseFactor) {
     }
 
     public record Overview(List<Suggestion> items, long out, long critical, long low, long ok, long needsOrder,

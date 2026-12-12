@@ -60,6 +60,12 @@ public class ComponentResponse {
     @Schema(description = "Unit of measurement", example = "pcs")
     private String unit;
 
+    @Schema(description = "Pack the item is bought in", example = "reel")
+    private String purchaseUnit;
+
+    @Schema(description = "Stock units in one purchase pack", example = "5000")
+    private Integer purchaseFactor;
+
     @Schema(description = "Warehouse storage location", example = "Rack A-12 / Bin 04")
     private String location;
 
