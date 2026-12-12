@@ -106,6 +106,8 @@ services:
     volumes:
       # Persist uploaded invoice files (backend writes to ./uploads/invoices).
       - backend_uploads:/app/uploads
+      # Company backups (E5): keep them on a volume so they survive container rebuilds.
+      - backend_backups:/app/company-backups
     networks:
       - inventory-net
 
@@ -132,3 +134,4 @@ networks:
 volumes:
   mysql_data:
   backend_uploads:
+  backend_backups:

@@ -91,7 +91,7 @@ public class SecurityConfig {
                                 .hasAuthority(perm(Permission.USERS_MANAGE))
 
                         // ---- Settings -----------------------------------------------------
-                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**", api + "/billing/**", api + "/custom-fields", api + "/custom-fields/**", api + "/security-center/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**", api + "/billing/**", api + "/custom-fields", api + "/custom-fields/**", api + "/security-center/**", api + "/backups", api + "/backups/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(HttpMethod.GET, api + "/team-members/**")
                                 .hasAnyAuthority(perm(Permission.PROJECTS_VIEW), perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(api + "/team-members/**")
