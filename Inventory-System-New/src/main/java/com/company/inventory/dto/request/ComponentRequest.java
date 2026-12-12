@@ -81,6 +81,13 @@ public class ComponentRequest {
     @jakarta.validation.constraints.Max(1000000)
     private Integer purchaseFactor;
 
+    @Schema(description = "NONE, BATCH or SERIAL; omit to keep", example = "BATCH")
+    @jakarta.validation.constraints.Pattern(regexp = "(?i)NONE|BATCH|SERIAL")
+    private String tracking;
+
+    @Schema(description = "Batches carry expiry dates; omit to keep")
+    private Boolean trackExpiry;
+
     @Schema(description = "Warehouse storage location", example = "Rack A-12 / Bin 04")
     @Size(max = 120, message = "Location must be at most 120 characters")
     private String location;

@@ -66,6 +66,12 @@ public class ComponentResponse {
     @Schema(description = "Stock units in one purchase pack", example = "5000")
     private Integer purchaseFactor;
 
+    @Schema(description = "NONE, BATCH or SERIAL")
+    private String tracking;
+
+    @Schema(description = "Batches carry expiry dates")
+    private Boolean trackExpiry;
+
     @Schema(description = "Warehouse storage location", example = "Rack A-12 / Bin 04")
     private String location;
 

@@ -98,6 +98,9 @@ public class SecurityConfig {
                                 .hasAnyAuthority(perm(Permission.PROJECTS_EDIT), perm(Permission.SETTINGS_MANAGE))
 
                         // ---- Stock ledger: anyone who sees components may read it ----------
+                        // ---- Batches, serials & expiry (F13) ------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/lots", api + "/lots/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/lots/**").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.POST, api + "/stock-ledger/adjust").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.GET, api + "/stock-ledger/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/stock-ledger/**").denyAll()

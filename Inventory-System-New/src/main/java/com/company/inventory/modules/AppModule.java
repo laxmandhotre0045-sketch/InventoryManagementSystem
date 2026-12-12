@@ -17,6 +17,7 @@ public enum AppModule {
     STORAGE_3D("Storage 3D", List.of("/storage-racks", "/storage-picks"), List.of()),
     LOCATIONS("Multiple locations", List.of("/warehouses"), List.of()),
     STOCK_COUNTS("Stock counts", List.of(), List.of("/stock-counts")),
+    BATCHES("Batches & expiry", List.of("/lots"), List.of()),
     RETURNS("Returns & scrap", List.of(), List.of("/stock-returns")),
     FAULTS("Faults & replacements", List.of("/faults"), List.of()),
     PROJECTS("Projects", List.of("/projects", "/project-usage", "/used-components", "/bom"), List.of()),

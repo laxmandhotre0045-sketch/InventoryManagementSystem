@@ -73,6 +73,7 @@ public class SettingsInitializer implements CommandLineRunner {
             new Seed("modules.storage3d", "true", "MODULES", "boolean", "Storage 3D"),
             new Seed("modules.locations", "true", "MODULES", "boolean", "Multiple locations"),
             new Seed("modules.stockcounts", "true", "MODULES", "boolean", "Stock counts"),
+            new Seed("modules.batches", "true", "MODULES", "boolean", "Batches & expiry"),
             new Seed("modules.returns", "true", "MODULES", "boolean", "Returns & scrap"),
             new Seed("modules.faults", "true", "MODULES", "boolean", "Faults & replacements"),
             new Seed("modules.projects", "true", "MODULES", "boolean", "Projects"),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Box, Grid, Card, Typography, Button, Chip, Alert, Skeleton, Tabs, Tab, Tooltip, IconButton, LinearProgress,
+  Box, Grid, Card, Typography, Button, Chip, Alert, Skeleton, Tabs, Tab, Tooltip, IconButton, LinearProgress, Snackbar,
 } from '@mui/material';
 import { keyframes } from '@mui/system';
 import {
@@ -11,8 +11,9 @@ import {
 import {
   ArrowLeft, CircuitBoard, Pencil, Printer, Box as BoxIcon, MapPin, TrendingDown, TrendingUp, Timer, Wallet, Truck,
   ClipboardCheck, Barcode, ArrowDownLeft, ArrowUpRight, FolderOpen, ShieldAlert, Undo2, Flame, PackageCheck, History,
-  ListChecks, ShoppingCart,
+  ListChecks, ShoppingCart, Layers3,
 } from 'lucide-react';
+import LotsPanel from '../components/lots/LotsPanel';
 import { getComponentById } from '../api/componentApi';
 import CustomFieldValue from '../components/customFields/CustomFieldValue';
 import useCustomFields from '../hooks/useCustomFields';
@@ -102,6 +103,8 @@ const ItemPage = () => {
   const [moves, setMoves] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState(0);
+  const [snack, setSnack] = useState(null);
+  const notify = useCallback((message, severity = 'success') => setSnack({ message, severity }), []);
 
   const load = useCallback(() => {
     setError('');
@@ -282,6 +285,9 @@ const ItemPage = () => {
           <Tab icon={<ShoppingCart size={15} />} iconPosition="start" label={`Purchases${ins?.purchases?.length ? ` · ${ins.purchases.length}` : ''}`} />
           <Tab icon={<FolderOpen size={15} />} iconPosition="start" label={`Projects & usage${item.projects?.length ? ` · ${item.projects.length}` : ''}`} />
           <Tab icon={<ListChecks size={15} />} iconPosition="start" label="Details & specs" />
+          {(item.tracking && item.tracking !== 'NONE') || item.trackExpiry
+            ? <Tab icon={<Layers3 size={15} />} iconPosition="start" label={item.tracking === 'SERIAL' ? 'Serial numbers' : 'Batches & expiry'} />
+            : null}
         </Tabs>
         <Box sx={{ p: 2.5 }}>
           {tab === 0 && (
@@ -429,6 +435,10 @@ const ItemPage = () => {
             </Grid>
           )}
 
+          {tab === 4 && <LotsPanel componentId={Number(id)} unit={item.unit} canAdjust={canLedger} onChanged={load} notify={notify} />}
+          <Snackbar open={!!snack} autoHideDuration={3500} onClose={() => setSnack(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+            {snack ? <Alert severity={snack.severity} variant="filled" onClose={() => setSnack(null)}>{snack.message}</Alert> : <span />}
+          </Snackbar>
           {tab === 3 && (
             <Grid container spacing={2.5}>
               <Grid item xs={12} md={5}>

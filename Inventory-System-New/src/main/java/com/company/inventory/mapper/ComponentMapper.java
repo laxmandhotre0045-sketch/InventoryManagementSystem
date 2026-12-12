@@ -29,6 +29,8 @@ public class ComponentMapper {
                 .unit(request.getUnit())
                 .purchaseUnit(packUnit(request))
                 .purchaseFactor(packFactor(request))
+                .tracking(request.getTracking() == null ? "NONE" : request.getTracking().toUpperCase())
+                .trackExpiry(Boolean.TRUE.equals(request.getTrackExpiry()))
                 .location(request.getLocation())
                 .rackNo(request.getRackNo())
                 .barcode(trimToNull(request.getBarcode()))
@@ -67,6 +69,8 @@ public class ComponentMapper {
         response.setUnit(item.getUnit());
         response.setPurchaseUnit(item.getPurchaseUnit());
         response.setPurchaseFactor(item.getPurchaseFactor());
+        response.setTracking(item.getTracking() == null ? "NONE" : item.getTracking());
+        response.setTrackExpiry(Boolean.TRUE.equals(item.getTrackExpiry()));
         response.setLocation(item.getLocation());
         response.setRackNo(item.getRackNo());
         response.setBarcode(item.getBarcode());
@@ -110,6 +114,9 @@ public class ComponentMapper {
             item.setPurchaseUnit(packUnit(request));
             item.setPurchaseFactor(packFactor(request));
         }
+        // Tracking (F13): only when sent.
+        if (request.getTracking() != null) item.setTracking(request.getTracking().toUpperCase());
+        if (request.getTrackExpiry() != null) item.setTrackExpiry(request.getTrackExpiry());
         item.setLocation(request.getLocation());
         item.setRackNo(request.getRackNo());
         // Only when sent: screens that predate the field must not wipe it. "" clears it.
