@@ -42,9 +42,12 @@ export const printPurchaseOrder = (po, companyName, company = {}) => {
     <div><span>Tax</span><span>${formatCurrency(po.taxAmount)}</span></div>
     <div class="grand"><span>Total</span><span>${formatCurrency(s.total)}</span></div></div>
     <div class="sign"><div>Prepared by ${esc(po.createdBy || '')}</div><div>Approved by ${esc(po.approvedBy || '')}</div></div>
-    <script>window.onload=()=>{window.print()}</script></body></html>`;
+    </body></html>`;
   const w = window.open('', '_blank');
   if (!w) return;
   w.document.write(html);
   w.document.close();
+  // Printed from here rather than an inline script, which the Content-Security-Policy blocks.
+  w.focus();
+  setTimeout(() => w.print(), 300);
 };

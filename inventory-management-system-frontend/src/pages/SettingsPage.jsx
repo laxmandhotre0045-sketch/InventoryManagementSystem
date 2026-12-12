@@ -24,6 +24,7 @@ import RolesManager from '../components/settings/RolesManager';
 import CompanyBrandCard from '../components/settings/CompanyBrandCard';
 import ModulesManager from '../components/settings/ModulesManager';
 import CustomFieldsManager from '../components/settings/CustomFieldsManager';
+import SecurityCenter from '../components/settings/SecurityCenter';
 import { useSearchParams } from 'react-router-dom';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { CURRENCIES, symbolFor } from '../utils/currency';
@@ -41,7 +42,7 @@ const CATEGORY_META = {
   BACKUP: { label: 'Backup', icon: DatabaseBackup, desc: 'Data backup configuration.' },
 };
 // Tab order; "USERS" and "TEAM" are synthetic tabs handled separately.
-const TAB_ORDER = ['COMPANY', 'MODULES', 'FIELDS', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
+const TAB_ORDER = ['COMPANY', 'MODULES', 'FIELDS', 'USERS', 'ROLES', 'SECURITY', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
@@ -641,7 +642,7 @@ const SettingsPage = () => {
     () => TAB_ORDER.filter((c) => {
       if (c === 'USERS' || c === 'ROLES') return manageUsers;
       if (!manageSettings) return false;
-      if (c === 'TEAM' || c === 'FIELDS') return true;
+      if (c === 'TEAM' || c === 'FIELDS' || c === 'SECURITY') return true;
       return grouped[c] && grouped[c].length;
     }),
     [grouped, manageUsers, manageSettings]
@@ -735,6 +736,7 @@ const SettingsPage = () => {
               else if (c === 'TEAM') meta = { label: 'Team Members', icon: UsersRound };
               else if (c === 'MODULES') meta = { label: 'Modules', icon: Blocks };
               else if (c === 'FIELDS') meta = { label: 'Custom Fields', icon: FormInput };
+              else if (c === 'SECURITY') meta = { label: 'Security', icon: ShieldCheck };
               else meta = CATEGORY_META[c];
               const Icon = meta.icon;
               return <Tab key={c} icon={<Icon size={17} />} iconPosition="start" label={meta.label} />;
@@ -750,6 +752,8 @@ const SettingsPage = () => {
               <ModulesManager notify={notify} />
             ) : activeKey === 'FIELDS' ? (
               <CustomFieldsManager notify={notify} />
+            ) : activeKey === 'SECURITY' ? (
+              <SecurityCenter notify={notify} />
             ) : activeKey === 'TEAM' ? (
               <TeamMembersManager notify={notify} />
             ) : activeKey === 'BACKUP' ? (

@@ -73,8 +73,10 @@ export async function printPartLabels(parts, { layout = 'sheet', copies = 1 } = 
       @media print { header { display: none; } .label { border-color: transparent; } }
     </style></head><body>
     <header><h1>${cells.length} label${cells.length === 1 ? '' : 's'} · ${esc(L.label)}</h1>
-      <button onclick="window.print()">Print</button></header>
+      <button id="sv-print">Print</button></header>
     <div class="grid">${cells.join('')}</div>
     </body></html>`);
   win.document.close();
+  // Wired from here: inline onclick handlers are blocked by the Content-Security-Policy.
+  win.document.getElementById('sv-print')?.addEventListener('click', () => win.print());
 }

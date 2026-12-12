@@ -37,7 +37,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         // so suspending someone takes effect on their next sign-in attempt.
         // Permissions are read fresh on every request, so a role change applies immediately.
         return new AppUserPrincipal(user.getEmail(), user.getPassword(), user.isEnabled(),
-                authoritiesFor(user), user.getCompanyId(), user.currentTokenVersion());
+                authoritiesFor(user), user.getCompanyId(), user.currentTokenVersion())
+                .withTwoFactor(user.isTwoFactorEnabled());
     }
 
     /**

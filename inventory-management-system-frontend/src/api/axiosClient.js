@@ -76,6 +76,13 @@ axiosClient.interceptors.response.use(
     const url = error.config?.url || '';
     const signInStep = /\/auth\/(login|signup|forgot-password|reset-password)/.test(url);
     if (error.response?.status === 401 && logoutHandler && !signInStep) logoutHandler();
+    // Company security policy (E4): a blocked network ends the session; missing two-step
+    // sign-in sends the person to set it up.
+    if (error.response?.status === 403 && !signInStep) {
+      const policyCode = error.response?.data?.code;
+      if (policyCode === 'IP_NOT_ALLOWED' && logoutHandler) logoutHandler('network');
+      if (policyCode === 'TWO_FACTOR_REQUIRED') window.dispatchEvent(new CustomEvent('sv-2fa-required'));
+    }
     // A plan limit (F7): let the global upgrade dialog explain it.
     const code = error.response?.data?.code;
     if (error.response?.status === 402 && (code === 'PLAN_LIMIT' || code === 'PLAN_MODULE')) {

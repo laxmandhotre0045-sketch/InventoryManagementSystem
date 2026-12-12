@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box, Button, TextField, Typography, Alert, CircularProgress, InputAdornment, IconButton, Link, Checkbox, FormControlLabel,
 } from '@mui/material';
@@ -163,6 +163,16 @@ const LoginPage = () => {
   const [challenge, setChallenge] = useState(null);
   const [code, setCode] = useState('');
   const navigate = useNavigate();
+  // Why the last session ended (E4), shown once above the form.
+  const [storedReason] = useState(() => {
+    const r = sessionStorage.getItem('sv-signout-reason');
+    sessionStorage.removeItem('sv-signout-reason');
+    return r;
+  });
+  const signedOutReason = {
+    idle: 'You were signed out after a period of inactivity, as your company requires. Sign in again to continue.',
+    network: 'Your company only allows access from approved networks, and this network is not one of them.',
+  }[useLocation().state?.reason || storedReason];
   const [email, setEmail] = useState(() => localStorage.getItem(REMEMBER_KEY) || '');
   const [remember, setRemember] = useState(() => !!localStorage.getItem(REMEMBER_KEY));
   const [password, setPassword] = useState('');
@@ -336,6 +346,7 @@ const LoginPage = () => {
                 : 'Sign in with your company account to continue.'}
             </Typography>
 
+            {!error && signedOutReason && <Alert severity="info" sx={{ mb: '1em', fontSize: '0.82em', borderRadius: '0.75em' }}>{signedOutReason}</Alert>}
             {error && <Alert severity="error" sx={{ mb: '1em', fontSize: '0.82em', borderRadius: '0.75em' }}>{error}</Alert>}
 
             {challenge && (

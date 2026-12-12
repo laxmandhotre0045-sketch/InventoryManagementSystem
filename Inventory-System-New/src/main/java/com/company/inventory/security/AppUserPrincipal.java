@@ -10,6 +10,7 @@ public class AppUserPrincipal extends User {
 
     private final Long companyId;
     private final int tokenVersion;
+    private boolean twoFactorEnabled;
 
     public AppUserPrincipal(String email, String password, boolean enabled,
                             Collection<? extends GrantedAuthority> authorities, Long companyId) {
@@ -30,5 +31,14 @@ public class AppUserPrincipal extends User {
 
     public int getTokenVersion() {
         return tokenVersion;
+    }
+
+    public boolean isTwoFactorEnabled() {
+        return twoFactorEnabled;
+    }
+
+    public AppUserPrincipal withTwoFactor(boolean enabled) {
+        this.twoFactorEnabled = enabled;
+        return this;
     }
 }

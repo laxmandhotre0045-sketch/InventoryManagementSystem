@@ -129,7 +129,7 @@ const BackupCodes = ({ codes, email }) => {
 };
 
 const SecurityPage = () => {
-  const { email, applyProfile } = useAuth();
+  const { email, applyProfile, policy, refreshProfile } = useAuth();
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState('');
@@ -162,7 +162,10 @@ const SecurityPage = () => {
 
   // ---- password ----
   const pwMismatch = pw.confirm.length > 0 && pw.confirm !== pw.next;
-  const pwWeak = pw.next.length > 0 && pw.next.length < 8;
+  // The company's password rules (E4).
+  const minLen = policy?.minPasswordLength || 8;
+  const mixedMissing = policy?.requireMixed && !(/[a-z]/.test(pw.next) && /[A-Z]/.test(pw.next) && /\d/.test(pw.next));
+  const pwWeak = pw.next.length > 0 && (pw.next.length < minLen || mixedMissing);
   const submitPassword = () => run(async () => {
     applyProfile(await changePassword(pw.current, pw.next));
     setPwOpen(false);
@@ -181,6 +184,8 @@ const SecurityPage = () => {
     const res = await enableTwoFactor(setup.code.trim());
     setSetup((s) => ({ ...s, codes: res.backupCodes }));
     load();
+    // Lifts the "set up two-step sign-in first" lock straight away (E4).
+    if (policy?.setupRequired) refreshProfile().catch(() => {});
   });
   const submitConfirmPw = () => run(async () => {
     if (confirmPw.action === 'disable') {
@@ -221,6 +226,15 @@ const SecurityPage = () => {
         breadcrumbs={[{ label: 'Account' }, { label: 'Security' }]}
       />
 
+      {policy?.setupRequired && (
+        <Alert severity="warning" icon={<ShieldCheck size={20} />} sx={{ mb: 2, maxWidth: 980, borderRadius: 3, '& .MuiAlert-message': { width: '100%' } }}>
+          <Typography sx={{ fontWeight: 700 }}>Your company requires two-step sign-in</Typography>
+          <Typography sx={{ fontSize: '0.875rem' }}>
+            Set it up below with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…). It takes about a minute,
+            and the rest of the app unlocks as soon as it&apos;s on.
+          </Typography>
+        </Alert>
+      )}
       {loadError && <Alert severity="error" sx={{ mb: 2 }}>{loadError}</Alert>}
       {!data && !loadError && <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}><CircularProgress /></Box>}
 
@@ -314,7 +328,7 @@ const SecurityPage = () => {
           <PasswordField label="Current password" value={pw.current} autoFocus onChange={(v) => setPw((p) => ({ ...p, current: v }))} />
           <Box>
             <PasswordField label="New password" autoComplete="new-password" value={pw.next} error={pwWeak}
-              helperText={pwWeak ? 'At least 8 characters' : ' '} onChange={(v) => setPw((p) => ({ ...p, next: v }))} />
+              helperText={pwWeak ? `At least ${minLen} characters${policy?.requireMixed ? ', with upper- and lower-case letters and a number' : ''}` : `Your company asks for at least ${minLen} characters${policy?.requireMixed ? ', mixed case and a number' : ''}`} onChange={(v) => setPw((p) => ({ ...p, next: v }))} />
             <PasswordStrength password={pw.next} />
           </Box>
           <PasswordField label="Confirm new password" autoComplete="new-password" value={pw.confirm} error={pwMismatch}
