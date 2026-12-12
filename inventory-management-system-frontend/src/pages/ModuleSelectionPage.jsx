@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Box, Typography, Button, Card, Chip } from '@mui/material';
 import { Boxes, Library, ArrowRight, LogOut, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -5,6 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
 import BrandLogo from '../components/ui/BrandLogo';
 import { colors, shadows } from '../theme/tokens';
+import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 
 // Post-login landing: pick which module to work in. Inventory Management is the
 // existing, unchanged app; Book Management is the separate library module.
@@ -35,6 +37,13 @@ const modules = [
 const ModuleSelectionPage = () => {
   const navigate = useNavigate();
   const { email, logout, can } = useAuth();
+  const { moduleOn, loaded } = useCompanyPrefs();
+  const visible = modules.filter((m) => m.key !== 'library' || moduleOn('LIBRARY'));
+
+  // With the library switched off there is nothing to choose: go straight in.
+  useEffect(() => {
+    if (loaded && !moduleOn('LIBRARY')) navigate('/dashboard', { replace: true });
+  }, [loaded, moduleOn, navigate]);
 
   const name = email?.split('@')[0] || 'there';
 
@@ -71,7 +80,7 @@ const ModuleSelectionPage = () => {
             maxWidth: 760,
           }}
         >
-          {modules.map((m) => {
+          {visible.map((m) => {
             const Icon = m.icon;
             const locked = m.adminOnly && !can(P.LIBRARY_ACCESS);
             return (

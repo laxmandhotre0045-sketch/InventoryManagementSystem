@@ -22,6 +22,7 @@ import { downloadCsv } from '../utils/csv';
 import StorageGlanceCard from '../components/dashboard/StorageGlanceCard';
 import FaultsCard from '../components/dashboard/FaultsCard';
 import { formatDate, companyNow } from '../utils/dates';
+import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 
 const num = (n) => Number(n || 0).toLocaleString();
 
@@ -141,6 +142,7 @@ const glowBar = (color) => ({
 
 const DashboardPage = () => {
   const { can, email, username } = useAuth();
+  const { moduleOn } = useCompanyPrefs();
   const navigate = useNavigate();
   // Stock snapshot export needs report access; Reorder needs purchase rights.
   const admin = can(P.REPORTS_VIEW);
@@ -286,7 +288,9 @@ const DashboardPage = () => {
     },
     { title: 'Total Components', value: <AnimatedNumber value={totalComponents} />, icon: CircuitBoard, tone: 'info', caption: `${num(healthy)} within healthy levels`, tip: 'Active components in the catalogue' },
     { title: 'Low Stock Items', value: <AnimatedNumber value={low} />, icon: AlertTriangle, tone: 'warning', caption: 'At or below reorder point', tip: 'Quantity is at or below the minimum level' },
-    { title: 'Active Projects', value: <AnimatedNumber value={summary?.activeProjects} />, icon: FolderKanban, tone: 'purple', caption: 'Currently in progress', tip: 'Projects with status ACTIVE' },
+    moduleOn('PROJECTS')
+      ? { title: 'Active Projects', value: <AnimatedNumber value={summary?.activeProjects} />, icon: FolderKanban, tone: 'purple', caption: 'Currently in progress', tip: 'Projects with status ACTIVE' }
+      : { title: 'Out of Stock', value: <AnimatedNumber value={out} />, icon: AlertTriangle, tone: 'danger', caption: 'Nothing left on hand', tip: 'Components with zero quantity' },
   ];
 
   const firstName = displayName(username, email);
@@ -353,7 +357,7 @@ const DashboardPage = () => {
       </Grid>
 
       {/* Live insights: stock flow, ABC split, action centre */}
-      <InsightsRow />
+      <InsightsRow lowCount={low} outCount={out} />
 
       {/* Stock by category + low stock alerts */}
       <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -497,10 +501,10 @@ const DashboardPage = () => {
       </Grid>
 
       {/* Mini front view of every rack — hides itself if the layout endpoint fails. */}
-      <StorageGlanceCard sx={{ ...brightPanelSx, mb: 2 }} />
+      {moduleOn('STORAGE_3D') && <StorageGlanceCard sx={{ ...brightPanelSx, mb: 2 }} />}
 
       {/* Faulty parts / equipment and the replacements taken for them. */}
-      {can([P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW]) && <FaultsCard sx={{ ...brightPanelSx, mb: 2 }} />}
+      {moduleOn('FAULTS') && can([P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW]) && <FaultsCard sx={{ ...brightPanelSx, mb: 2 }} />}
 
       {/* Recent activity + (projects, recently added) */}
       <Grid container spacing={2}>
@@ -559,6 +563,7 @@ const DashboardPage = () => {
         <Grid item xs={12} lg={5}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
             {/* Projects, one line each: a whole panel for one project left it mostly empty. */}
+            {moduleOn('PROJECTS') && (
             <ChartCard
               sx={{ ...brightPanelSx, height: 'auto', flexShrink: 0 }}
               title="Projects"
@@ -605,6 +610,7 @@ const DashboardPage = () => {
                 </Box>
               )}
             </ChartCard>
+            )}
 
             {/* Something live in the space the projects panel used to fill. */}
             <ChartCard

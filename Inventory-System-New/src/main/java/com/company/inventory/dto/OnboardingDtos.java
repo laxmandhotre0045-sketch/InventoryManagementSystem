@@ -16,7 +16,7 @@ public final class OnboardingDtos {
     }
 
     public record Industry(String key, String label, String icon, List<String> categories, List<String> units,
-                           List<SampleItem> samples) {
+                           List<SampleItem> samples, List<String> modulesOff) {
     }
 
     public record CompleteRequest(

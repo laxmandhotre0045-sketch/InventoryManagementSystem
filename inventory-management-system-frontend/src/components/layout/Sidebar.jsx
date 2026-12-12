@@ -48,11 +48,12 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isCollapsed = collapsed && !isMobile;
-  const { prefs: { logoUrl } } = useCompanyPrefs();
+  const { prefs: { logoUrl }, pathOn, moduleOn } = useCompanyPrefs();
   const width = isCollapsed ? COLLAPSED_WIDTH : DRAWER_WIDTH;
 
   // Only the pages this user's role can open.
-  const items = menuItems.filter((item) => !item.perm || can(item.perm));
+  // Permission first, then the company's module switches (Settings → Modules).
+  const items = menuItems.filter((item) => (!item.perm || can(item.perm)) && pathOn(item.path));
 
   const handleNav = (path) => {
     navigate(path);
@@ -142,7 +143,8 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
         </List>
       </Box>
 
-      {/* Back to the module picker — mirrors the Book Management sidebar */}
+      {/* Back to the module picker — only when there is another module to pick (F6). */}
+      {moduleOn('LIBRARY') && (
       <Box sx={{ px: isCollapsed ? 1.25 : 1.5, pb: 1.5, pt: 1, borderTop: `1px solid ${colors.border}` }}>
         <Tooltip title={isCollapsed ? 'Switch Module' : ''} placement="right">
           <ListItemButton
@@ -171,6 +173,7 @@ const Sidebar = ({ mobileOpen, onClose, collapsed = false }) => {
           </ListItemButton>
         </Tooltip>
       </Box>
+      )}
     </Box>
   );
 

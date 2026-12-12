@@ -3,6 +3,7 @@ import axiosClient from '../api/axiosClient';
 import { useAuth } from '../auth/AuthContext';
 import { configureCurrency } from '../utils/currency';
 import { configureDates } from '../utils/dates';
+import { MODULES, moduleForPath } from '../config/modules';
 
 /**
  * Company preferences (F5): currency, date format, time zone, tax details and logo.
@@ -17,6 +18,7 @@ const CACHE_KEY = 'sv-company-prefs';
 const DEFAULTS = {
   currency: 'INR', currencySymbol: '₹', dateFormat: 'DD MMM YYYY', timezone: 'Asia/Kolkata',
   taxNumber: '', defaultTaxRate: 18, address: '', phone: '', email: '', website: '', logoUrl: null,
+  modules: {},
 };
 
 const apply = (p) => {
@@ -38,11 +40,13 @@ const flatten = (grouped) => {
   return out;
 };
 
-const CompanyPrefsContext = createContext({ prefs: DEFAULTS, reload: () => {} });
+const CompanyPrefsContext = createContext({ prefs: DEFAULTS, reload: () => {}, moduleOn: () => true, pathOn: () => true });
 
 export const CompanyPrefsProvider = ({ children }) => {
   const { token } = useAuth();
   const [prefs, setPrefs] = useState(readCache);
+  // True once this sign-in's settings have arrived (the cache may belong to an earlier session).
+  const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -63,6 +67,8 @@ export const CompanyPrefsProvider = ({ children }) => {
         email: s['company.email'] || '',
         website: s['company.website'] || '',
         logoUrl: logoRes.data?.data?.dataUrl || null,
+        // Missing keys count as on, matching the server.
+        modules: Object.fromEntries(MODULES.map((m) => [m.key, String(s[m.setting] ?? 'true') !== 'false'])),
       };
       apply(next);
       // The logo can be large, so it is not cached; everything else is.
@@ -70,16 +76,22 @@ export const CompanyPrefsProvider = ({ children }) => {
       setPrefs(next);
     } catch {
       /* keep the cached preferences */
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
   useEffect(() => {
     if (!token) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads remote prefs on sign-in
     reload();
   }, [token, reload]);
 
-  const value = useMemo(() => ({ prefs, reload }), [prefs, reload]);
+  const value = useMemo(() => {
+    const moduleOn = (key) => prefs.modules?.[key] !== false;
+    // Core pages are always on; module pages follow their switch.
+    const pathOn = (path) => { const m = moduleForPath(path); return !m || moduleOn(m.key); };
+    return { prefs, reload, moduleOn, pathOn, loaded };
+  }, [prefs, reload, loaded]);
   return <CompanyPrefsContext.Provider value={value}>{children}</CompanyPrefsContext.Provider>;
 };
 

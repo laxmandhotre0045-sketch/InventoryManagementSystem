@@ -1,5 +1,8 @@
 package com.company.inventory.service;
 
+import com.company.inventory.modules.AppModule;
+import com.company.inventory.modules.ModuleService;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,6 +46,18 @@ import com.company.inventory.tenant.TenantContext;
 public class OnboardingService {
 
     public static final Map<String, Industry> INDUSTRIES = new LinkedHashMap<>();
+
+    /**
+     * Modules a new company of each kind starts without (F6), so a shop or kitchen is not handed
+     * lab tooling it will never use. Everything can be switched back on in Settings → Modules.
+     */
+    private static final Map<String, List<AppModule>> MODULES_OFF = Map.of(
+            "ELECTRONICS", List.of(AppModule.LIBRARY),
+            "RETAIL", List.of(AppModule.EQUIPMENT, AppModule.STORAGE_3D, AppModule.FAULTS, AppModule.PROJECTS, AppModule.LIBRARY),
+            "PHARMACY", List.of(AppModule.EQUIPMENT, AppModule.STORAGE_3D, AppModule.FAULTS, AppModule.PROJECTS, AppModule.LIBRARY),
+            "MANUFACTURING", List.of(AppModule.LIBRARY),
+            "FOOD", List.of(AppModule.EQUIPMENT, AppModule.STORAGE_3D, AppModule.FAULTS, AppModule.PROJECTS, AppModule.LIBRARY),
+            "OTHER", List.of(AppModule.LIBRARY));
     static {
         add("ELECTRONICS", "Electronics & R&D lab", "cpu",
                 List.of("Resistor", "Capacitor", "IC", "Diode", "Transistor", "Inductor", "Connector", "Sensor", "Microcontroller", "Module", "Other"),
@@ -94,7 +109,8 @@ public class OnboardingService {
     }
 
     private static void add(String key, String label, String icon, List<String> cats, List<String> units, List<SampleItem> samples) {
-        INDUSTRIES.put(key, new Industry(key, label, icon, cats, units, samples));
+        INDUSTRIES.put(key, new Industry(key, label, icon, cats, units, samples,
+                MODULES_OFF.getOrDefault(key, List.of()).stream().map(Enum::name).toList()));
     }
 
     private final CompanyRepository companies;
@@ -106,10 +122,12 @@ public class OnboardingService {
     private final CompanyService companyService;
     private final DataImportService importer;
     private final JdbcTemplate jdbc;
+    private final ModuleService moduleService;
 
     public OnboardingService(CompanyRepository companies, ComponentRepository components, ComponentCategoryRepository categories,
                              SupplierRepository suppliers, WarehouseService warehouses, SettingsService settings,
-                             CompanyService companyService, DataImportService importer, JdbcTemplate jdbc) {
+                             CompanyService companyService, DataImportService importer, JdbcTemplate jdbc, ModuleService moduleService) {
+        this.moduleService = moduleService;
         this.companies = companies;
         this.components = components;
         this.categories = categories;
@@ -204,6 +222,11 @@ public class OnboardingService {
                         .notes("Sample supplier created by the setup wizard. Edit or delete it any time.").build());
             }
         }
+
+        // ---- modules that fit this kind of business ----------------------------------------------
+        moduleService.setDisabled(java.util.EnumSet.copyOf(
+                java.util.stream.Stream.concat(MODULES_OFF.getOrDefault(industry.key(), List.of()).stream(), java.util.stream.Stream.of(AppModule.LIBRARY))
+                        .toList()), user);
 
         company.setIndustry(industry.key());
         company.setOnboardedAt(LocalDateTime.now());
