@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
+  Autocomplete, Box, Button, Switch, ToggleButton, ToggleButtonGroup, Dialog, DialogActions, DialogContent, DialogTitle, Grid, MenuItem, TextField, Typography,
 } from '@mui/material';
-import { Package, Plus } from 'lucide-react';
+import { Package, Plus, Layers3 } from 'lucide-react';
 import useUnits from '../../hooks/useUnits';
 import { createComponent, updateComponent } from '../../api/componentApi';
 import { createComponentCategory } from '../../api/componentCategoryApi';
@@ -16,7 +16,7 @@ import { missingRequired } from '../../utils/customFields';
 const emptyForm = {
   componentName: '', categoryId: '', type: '', value: '', quantity: 0, minimumQuantity: 0, unitPrice: '',
   location: '', rackNo: '', shelfNo: '', binNo: '', status: 'ACTIVE', description: '', barcode: '',
-  unit: 'pcs', purchaseUnit: '', purchaseFactor: '',
+  unit: 'pcs', purchaseUnit: '', purchaseFactor: '', tracking: 'NONE', trackExpiry: false,
 };
 
 // Sentinel value for the "create a new category" row in the category dropdown.
@@ -43,6 +43,7 @@ const formFromRow = (row) => ({
   shelfNo: row.shelfNo ?? '', binNo: row.binNo ?? '',
   status: row.status || 'ACTIVE', description: row.description || '',
   unit: row.unit || '', purchaseUnit: row.purchaseUnit || '', purchaseFactor: row.purchaseFactor ?? '',
+  tracking: row.tracking || 'NONE', trackExpiry: !!row.trackExpiry,
 });
 
 /**
@@ -340,6 +341,31 @@ const ComponentFormDialog = ({
                     1 {form.purchaseUnit.trim()} = {Number(form.purchaseFactor).toLocaleString()} {form.unit || 'units'}
                     {form.unitPrice !== '' && form.unitPrice !== null && ` · ${currency(Number(form.unitPrice) * Number(form.purchaseFactor))} per ${form.purchaseUnit.trim()}`}
                     {' '}· reorder suggestions are rounded up to whole {form.purchaseUnit.trim()}s
+                  </Typography>
+                )}
+              </Box>
+            </Grid>
+            <Grid item xs={12}>
+              <Box sx={{ p: 1.5, borderRadius: 2, border: `1px dashed ${colors.border}`, bgcolor: colors.canvas }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
+                  <Layers3 size={16} color={colors.primary} />
+                  <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700 }}>Track batches or serial numbers?</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                  <ToggleButtonGroup size="small" exclusive value={form.tracking} onChange={(_, v) => v && setForm({ ...form, tracking: v })}>
+                    <ToggleButton value="NONE" sx={{ textTransform: 'none', px: 1.5 }}>No</ToggleButton>
+                    <ToggleButton value="BATCH" sx={{ textTransform: 'none', px: 1.5 }}>Batch / lot numbers</ToggleButton>
+                    <ToggleButton value="SERIAL" sx={{ textTransform: 'none', px: 1.5 }}>Serial numbers</ToggleButton>
+                  </ToggleButtonGroup>
+                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                    <Switch size="small" checked={!!form.trackExpiry} onChange={(e) => setForm({ ...form, trackExpiry: e.target.checked })} />
+                    <Typography sx={{ fontSize: '0.8125rem' }}>Has expiry dates</Typography>
+                  </Box>
+                </Box>
+                {(form.tracking !== 'NONE' || form.trackExpiry) && (
+                  <Typography sx={{ fontSize: '0.75rem', color: colors.primary, fontWeight: 600, mt: 1 }}>
+                    {form.tracking === 'SERIAL' ? 'Each unit gets its own serial number. ' : form.tracking === 'BATCH' ? 'Stock is kept per batch. ' : ''}
+                    {form.trackExpiry ? 'Stock going out is taken from the batch that expires first.' : 'Stock going out is taken oldest batch first.'}
                   </Typography>
                 )}
               </Box>

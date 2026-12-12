@@ -103,6 +103,14 @@ public class ComponentItem extends TenantScoped {
     @Column(name = "purchase_factor")
     private Integer purchaseFactor;
 
+    /** F13: NONE, BATCH (lot numbers) or SERIAL (one number per unit). */
+    @Column(length = 10, nullable = false)
+    private String tracking;
+
+    /** F13: batches carry expiry dates, and stock goes out first-expiry-first. */
+    @Column(name = "track_expiry", nullable = false)
+    private Boolean trackExpiry;
+
     /** Warehouse storage location, e.g. "Rack A-12 / Bin 04". */
     @Column(length = 120)
     private String location;
@@ -221,6 +229,8 @@ public class ComponentItem extends TenantScoped {
         if (status == null) {
             status = ComponentStatus.ACTIVE;
         }
+        if (tracking == null) tracking = "NONE";
+        if (trackExpiry == null) trackExpiry = false;
     }
 
     @PreUpdate
