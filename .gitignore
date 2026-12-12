@@ -64,3 +64,6 @@ exports/
 
 # Local safety DB dumps (contain password hashes) — never commit
 backups/pre-*.sql
+
+# Company backups written by the app (E5)
+company-backups/

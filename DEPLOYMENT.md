@@ -391,6 +391,23 @@ docker exec -i inventory-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < backups/<
 docker compose start backend
 ```
 
+### Company backups inside the app (E5)
+
+These are separate from the database dumps above. Each company can back up and restore its
+own data from **Settings → Backup**: take a backup now, schedule automatic ones (daily,
+weekly or monthly, kept for 7–365 days), check that a file is complete, download a copy, and
+restore. Every restore first takes a safety copy, so it can be undone.
+
+- Files go to `BACKUP_DIR` (default `company-backups/`, which is `/app/company-backups` in
+  the container). `docker-compose.yml` mounts the `backend_backups` volume there. Copy that
+  volume off the server as well: a backup on the same disk doesn't survive losing that disk.
+- Backup files never contain user accounts, password hashes or two-step secrets. A restore
+  leaves users, roles, the security policy and the audit log as they are.
+- `BACKUP_SCHEDULER_ENABLED=false` turns off automatic backups for every company, for
+  example on a read-only replica.
+- Uploads are capped by `MAX_UPLOAD_SIZE` (default 50MB) and by nginx's
+  `client_max_body_size`.
+
 ---
 
 ## Optional: restore existing data instead of a fresh start

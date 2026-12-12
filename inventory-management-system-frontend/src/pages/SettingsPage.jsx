@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Box, Card, Tabs, Tab, Grid, TextField, MenuItem, Switch, FormControlLabel,
-  Button, Typography, Divider, Snackbar, Alert, CircularProgress, IconButton,
+  Button, Typography, Snackbar, Alert, CircularProgress, IconButton,
   Dialog, DialogTitle, DialogContent, DialogActions, Tooltip, Chip,
 } from '@mui/material';
 import {
   Settings as SettingsIcon, Building2, SlidersHorizontal, Boxes, Bell,
-  DatabaseBackup, Users, Save, Plus, Trash2, Download, Upload, ShieldCheck,
+  DatabaseBackup, Users, Save, Plus, Trash2, ShieldCheck,
   Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy, FormInput,
 } from 'lucide-react';
 import { getSettings, updateSettings } from '../api/settingsApi';
@@ -25,6 +25,7 @@ import CompanyBrandCard from '../components/settings/CompanyBrandCard';
 import ModulesManager from '../components/settings/ModulesManager';
 import CustomFieldsManager from '../components/settings/CustomFieldsManager';
 import SecurityCenter from '../components/settings/SecurityCenter';
+import BackupCenter from '../components/settings/BackupCenter';
 import { useSearchParams } from 'react-router-dom';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { CURRENCIES, symbolFor } from '../utils/currency';
@@ -642,7 +643,7 @@ const SettingsPage = () => {
     () => TAB_ORDER.filter((c) => {
       if (c === 'USERS' || c === 'ROLES') return manageUsers;
       if (!manageSettings) return false;
-      if (c === 'TEAM' || c === 'FIELDS' || c === 'SECURITY') return true;
+      if (c === 'TEAM' || c === 'FIELDS' || c === 'SECURITY' || c === 'BACKUP') return true;
       return grouped[c] && grouped[c].length;
     }),
     [grouped, manageUsers, manageSettings]
@@ -757,26 +758,7 @@ const SettingsPage = () => {
             ) : activeKey === 'TEAM' ? (
               <TeamMembersManager notify={notify} />
             ) : activeKey === 'BACKUP' ? (
-              <Box>
-                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 650, mb: 0.25 }}>Backup &amp; Restore</Typography>
-                <Typography sx={{ color: colors.textMuted, fontSize: '0.75rem', mb: 2.5 }}>{CATEGORY_META.BACKUP.desc}</Typography>
-                <Grid container spacing={2}>
-                  {(grouped.BACKUP || []).map((s) => (
-                    <Grid item xs={12} sm={6} md={4} key={s.key} sx={{ display: 'flex', alignItems: 'center' }}>{renderField(s)}</Grid>
-                  ))}
-                </Grid>
-                <Divider sx={{ my: 3 }} />
-                <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <Button variant="outlined" startIcon={<Download size={17} />} disabled>Export Backup</Button>
-                  <Button variant="outlined" startIcon={<Upload size={17} />} disabled>Restore Backup</Button>
-                  <Chip icon={<ShieldCheck size={15} />} label="Coming soon" sx={{ bgcolor: colors.infoSoft, color: colors.info, fontWeight: 600, '& .MuiChip-icon': { color: colors.info } }} />
-                </Box>
-                <Box sx={{ mt: 3 }}>
-                  <Button variant="contained" startIcon={<Save size={17} />} onClick={() => saveCategory('BACKUP')} disabled={saving}>
-                    {saving ? 'Saving…' : 'Save changes'}
-                  </Button>
-                </Box>
-              </Box>
+              <BackupCenter notify={notify} />
             ) : (
               <Box>
                 <Typography sx={{ fontSize: '0.9375rem', fontWeight: 650, mb: 0.25 }}>{CATEGORY_META[activeKey]?.label}</Typography>
