@@ -55,6 +55,10 @@ public class AccountSecurityService {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final SecureRandom random = new SecureRandom();
 
+    /** Company password rules (E4); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.securitycenter.SecurityPolicyService passwordPolicy;
+
     /** Where the web app is served; used to build the link in reset emails. */
     @Value("${app.public-url:http://localhost:5173}")
     private String publicUrl;
@@ -120,6 +124,7 @@ public class AccountSecurityService {
 
     /** Sets a password (any route), stamps the change and revokes existing sessions. */
     public void setPassword(User user, String newPassword) {
+        if (passwordPolicy != null) passwordPolicy.checkPassword(user.getCompanyId(), newPassword, user.getEmail());
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setPasswordChangedAt(LocalDateTime.now());
         user.revokeSessions();

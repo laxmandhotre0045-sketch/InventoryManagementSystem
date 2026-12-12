@@ -59,6 +59,10 @@ public class AuthController {
     private final LoginGuard loginGuard;
     private final AccountSecurityService security;
 
+    /** Company security policy (E4): network allow-list, password rules, forced 2FA. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.company.inventory.securitycenter.SecurityPolicyService policies;
+
     /** Self-service company sign-up. Turn off with SIGNUP_ENABLED=false for invite-only installs. */
     @Value("${app.signup.enabled:true}")
     private boolean signupEnabled;
@@ -111,6 +115,11 @@ public class AuthController {
         }
 
         User user = userRepository.findByEmail(email).orElseThrow();
+        if (!policies.ipAllowed(user.getCompanyId(), ip)) {
+            security.recordEvent(user, email, false, "IP_BLOCKED", http);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.failure(
+                    "Your company only allows sign-in from approved networks, and " + ip + " is not one of them.", null));
+        }
         if (user.isTwoFactorEnabled()) {
             AuthResponse challenge = new AuthResponse();
             challenge.setEmail(user.getEmail());
@@ -141,6 +150,10 @@ public class AuthController {
         User user = userRepository.findByEmail(email).orElse(null);
         if (user == null || !user.isEnabled() || user.currentTokenVersion() != JwtService.tokenVersionOf(claims)) {
             return unauthorized("Your sign-in has expired. Enter your password again.");
+        }
+        if (!policies.ipAllowed(user.getCompanyId(), ip)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.failure(
+                    "Your company only allows sign-in from approved networks, and " + ip + " is not one of them.", null));
         }
         if (!security.verifySecondFactor(user, request.code())) {
             int left = loginGuard.recordFailure(email, ip);
@@ -281,6 +294,7 @@ public class AuthController {
                     .body(ApiResponse.failure("Email already exists", null));
         }
 
+        policies.checkPassword(TenantContext.current(), request.getPassword(), request.getEmail());
         String username = request.getEmail().substring(0, request.getEmail().indexOf('@'));
         if (userRepository.existsByUsername(username)) {
             username = username + System.currentTimeMillis();
@@ -319,6 +333,11 @@ public class AuthController {
         response.setRoleName(permissionResolver.roleName(user));
         response.setPermissions(permissionResolver.effective(user).stream().map(Enum::name).sorted().toList());
         response.setTwoFactorEnabled(user.isTwoFactorEnabled());
+        var policy = policies.policy(user.getCompanyId());
+        response.setTwoFactorSetupRequired(policy.requireTwoFactor() && !user.isTwoFactorEnabled());
+        response.setIdleTimeoutMinutes(policy.idleTimeoutMinutes());
+        response.setMinPasswordLength(policy.minPasswordLength());
+        response.setRequireMixedPassword(policy.requireMixed());
         return response;
     }
 }

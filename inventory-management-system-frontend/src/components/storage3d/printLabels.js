@@ -57,8 +57,10 @@ export async function printRackLabels(rack, { onlyFilled = true } = {}) {
       @media print { header { display: none; } }
     </style></head><body>
     <header><h1>${esc(rack.code)}${rack.name ? ` · ${esc(rack.name)}` : ''} — ${cells.length} labels</h1>
-      <button onclick="window.print()">Print</button></header>
+      <button id="sv-print">Print</button></header>
     <div class="grid">${cells.join('') || '<p>No filled drawers to label.</p>'}</div>
     </body></html>`);
   win.document.close();
+  // Wired from here: inline onclick handlers are blocked by the Content-Security-Policy.
+  win.document.getElementById('sv-print')?.addEventListener('click', () => win.print());
 }

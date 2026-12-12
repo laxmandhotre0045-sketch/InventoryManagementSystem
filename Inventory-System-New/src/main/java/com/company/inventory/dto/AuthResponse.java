@@ -36,6 +36,14 @@ public class AuthResponse {
     /** Two-step sign-in is on for this account (shown on the Security page). */
     private boolean twoFactorEnabled;
 
+    /** E4: the company requires two-step sign-in and this account has not set it up yet. */
+    private boolean twoFactorSetupRequired;
+    /** E4: sign out after this many idle minutes (0 = never). */
+    private int idleTimeoutMinutes;
+    /** E4: the company's password rules, so forms can guide people before they submit. */
+    private int minPasswordLength = 8;
+    private boolean requireMixedPassword;
+
     public AuthResponse(String token, String email, String role) {
         this.token = token;
         this.email = email;

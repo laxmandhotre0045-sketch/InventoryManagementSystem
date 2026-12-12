@@ -9,6 +9,12 @@ const AuthContext = createContext(null);
 const STORAGE_KEYS = {
   token: 'token', role: 'role', email: 'email', username: 'username',
   companyId: 'companyId', companyName: 'companyName', onboarded: 'onboarded', roleName: 'roleName', permissions: 'permissions',
+  security: 'securityPolicy',
+};
+
+const NO_POLICY = { setupRequired: false, idleMinutes: 0, minPasswordLength: 8, requireMixed: false };
+const readPolicy = () => {
+  try { return { ...NO_POLICY, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.security) || '{}') }; } catch { return NO_POLICY; }
 };
 
 const readPermissions = () => {
@@ -35,9 +41,13 @@ export const AuthProvider = ({ children }) => {
   // Role display name ("Owner", "Store Keeper", ...) and the permissions it grants.
   const [roleName, setRoleName] = useState(() => localStorage.getItem(STORAGE_KEYS.roleName));
   const [permissions, setPermissions] = useState(readPermissions);
+  // Company security policy as it applies to this person (E4).
+  const [policy, setPolicy] = useState(readPolicy);
 
-  const logout = useCallback(() => {
+  /** Signs out; `reason` (e.g. 'idle', 'network') is shown on the sign-in page. */
+  const logout = useCallback((reason) => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    setPolicy(NO_POLICY);
     setToken(null);
     setRole(null);
     setEmail(null);
@@ -45,7 +55,9 @@ export const AuthProvider = ({ children }) => {
     setCompanyNameState(null);
     setRoleName(null);
     setPermissions(null);
-    navigate('/login', { replace: true });
+    // Also kept in sessionStorage: the route guard's own redirect to /login can replace this state.
+    if (typeof reason === 'string') sessionStorage.setItem('sv-signout-reason', reason);
+    navigate('/login', { replace: true, state: typeof reason === 'string' ? { reason } : undefined });
   }, [navigate]);
 
   useEffect(() => {
@@ -77,6 +89,12 @@ export const AuthProvider = ({ children }) => {
     store(STORAGE_KEYS.roleName, data.roleName);
     store(STORAGE_KEYS.onboarded, data.onboarded === false ? 'false' : null);
     store(STORAGE_KEYS.permissions, data.permissions || null);
+    const nextPolicy = {
+      setupRequired: !!data.twoFactorSetupRequired, idleMinutes: data.idleTimeoutMinutes || 0,
+      minPasswordLength: data.minPasswordLength || 8, requireMixed: !!data.requireMixedPassword,
+    };
+    store(STORAGE_KEYS.security, nextPolicy);
+    setPolicy(nextPolicy);
     if (data.token) setToken(data.token);
     setRole(data.role);
     setEmail(data.email);
@@ -136,8 +154,19 @@ export const AuthProvider = ({ children }) => {
     [effective],
   );
 
+  /** Re-reads the profile (after enabling two-step sign-in, for example). */
+  const refreshProfile = useCallback(() => getMe().then(applyProfile), [applyProfile]);
+
+  // The server refused a request because two-step sign-in must be set up first (E4).
+  useEffect(() => {
+    const onRequired = () => { refreshProfile().catch(() => {}); navigate('/account/security'); };
+    window.addEventListener('sv-2fa-required', onRequired);
+    return () => window.removeEventListener('sv-2fa-required', onRequired);
+  }, [refreshProfile, navigate]);
+
   const value = useMemo(
     () => ({
+      policy, refreshProfile,
       token, role, email, username, companyName, roleName, permissions: effective,
       isAuthenticated: !!token, isOwner: role === 'MASTER_ADMIN',
       onboarded, markOnboarded,
@@ -146,7 +175,7 @@ export const AuthProvider = ({ children }) => {
       applyProfile,
     }),
     [token, role, email, username, companyName, roleName, effective, can, login, verifyTwoFactor, signup, logout,
-      setCompanyName, applyProfile, onboarded, markOnboarded],
+      setCompanyName, applyProfile, onboarded, markOnboarded, policy, refreshProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

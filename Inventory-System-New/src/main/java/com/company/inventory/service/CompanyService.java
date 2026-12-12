@@ -49,6 +49,9 @@ public class CompanyService {
             throw new IllegalArgumentException("An account with this email already exists. Sign in instead.");
         }
         String companyName = clean(request.getCompanyName());
+        var weak = com.company.inventory.securitycenter.SecurityPolicyService.problems(
+                com.company.inventory.securitycenter.SecurityPolicyService.Policy.DEFAULT, request.getPassword(), email);
+        if (!weak.isEmpty()) throw new IllegalArgumentException("Password " + String.join(", ", weak) + ".");
 
         Company company = companyRepository.save(Company.builder().name(companyName).active(Boolean.TRUE).build());
         User owner = userRepository.save(User.builder()

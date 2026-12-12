@@ -483,8 +483,11 @@ const printInvoice = (inv, companyName, prefs) => {
       <tr class="tot"><td>Total</td><td></td><td class="r">${rupees(inv.total)}</td></tr>
     </tbody></table>
     <p class="muted" style="margin-top:40px">Thank you for your business.</p>
-    <script>window.onload=()=>window.print()</script></body></html>`);
+    </body></html>`);
   w.document.close();
+  // Printed from here rather than an inline script, which the Content-Security-Policy blocks.
+  w.focus();
+  setTimeout(() => w.print(), 300);
 };
 
 export default BillingPage;

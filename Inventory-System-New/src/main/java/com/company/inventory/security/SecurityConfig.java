@@ -26,6 +26,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.company.inventory.securitycenter.SecurityEnforcementFilter enforcementFilter;
     private final UserDetailsService userDetailsService;
     private final com.company.inventory.config.ApiProperties apiProperties;
 
@@ -88,7 +91,7 @@ public class SecurityConfig {
                                 .hasAuthority(perm(Permission.USERS_MANAGE))
 
                         // ---- Settings -----------------------------------------------------
-                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**", api + "/billing/**", api + "/custom-fields", api + "/custom-fields/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(api + "/settings/**", api + "/company", api + "/company/**", api + "/billing/**", api + "/custom-fields", api + "/custom-fields/**", api + "/security-center/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(HttpMethod.GET, api + "/team-members/**")
                                 .hasAnyAuthority(perm(Permission.PROJECTS_VIEW), perm(Permission.SETTINGS_MANAGE))
                         .requestMatchers(api + "/team-members/**")
@@ -189,8 +192,18 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(enforcementFilter, JwtAuthenticationFilter.class);
         return http.build();
+    }
+
+    /** The enforcement filter runs inside the security chain only, after the user is known. */
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<com.company.inventory.securitycenter.SecurityEnforcementFilter>
+            enforcementFilterRegistration(com.company.inventory.securitycenter.SecurityEnforcementFilter filter) {
+        var registration = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     private static String perm(Permission p) {

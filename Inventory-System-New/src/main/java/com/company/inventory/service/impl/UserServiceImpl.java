@@ -32,6 +32,9 @@ public class UserServiceImpl implements UserService {
     /** Plan limits (F7); null only in unit tests that build this class by hand. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.company.inventory.billing.BillingService billing;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.securitycenter.SecurityPolicyService passwordPolicy;
     private final AccessRoleService roleService;
     private final PermissionResolver permissionResolver;
     private final com.company.inventory.service.AccountSecurityService accountSecurity;
@@ -83,6 +86,9 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserResponse create(CreateUserRequest request) {
         if (billing != null) billing.requireRoom(com.company.inventory.billing.Metric.USERS, 1);
+        if (passwordPolicy != null) {
+            passwordPolicy.checkPassword(com.company.inventory.tenant.TenantContext.current(), request.getPassword(), request.getEmail());
+        }
         AccessRole accessRole = resolveRole(request.getAccessRoleId(), request.getRole());
 
         String email = request.getEmail().trim().toLowerCase();

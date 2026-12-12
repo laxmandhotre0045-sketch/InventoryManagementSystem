@@ -17,6 +17,7 @@ FROM nginx:1.27-alpine AS runtime
 
 # SPA-aware config (client-side routing fallback + gzip + asset caching).
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Pre-built static assets produced by `npm run build` on the host.
 COPY dist /usr/share/nginx/html
