@@ -7,7 +7,7 @@ import {
 import {
   Settings as SettingsIcon, Building2, SlidersHorizontal, Boxes, Bell,
   DatabaseBackup, Users, Save, Plus, Trash2, Download, Upload, ShieldCheck,
-  Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy,
+  Pencil, KeyRound, Blocks, UserX, UserCheck, Crown, UsersRound, Smartphone, ShieldOff, Link2, Copy, FormInput,
 } from 'lucide-react';
 import { getSettings, updateSettings } from '../api/settingsApi';
 import {
@@ -23,6 +23,7 @@ import { P } from '../auth/permissions';
 import RolesManager from '../components/settings/RolesManager';
 import CompanyBrandCard from '../components/settings/CompanyBrandCard';
 import ModulesManager from '../components/settings/ModulesManager';
+import CustomFieldsManager from '../components/settings/CustomFieldsManager';
 import { useSearchParams } from 'react-router-dom';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { CURRENCIES, symbolFor } from '../utils/currency';
@@ -40,7 +41,7 @@ const CATEGORY_META = {
   BACKUP: { label: 'Backup', icon: DatabaseBackup, desc: 'Data backup configuration.' },
 };
 // Tab order; "USERS" and "TEAM" are synthetic tabs handled separately.
-const TAB_ORDER = ['COMPANY', 'MODULES', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
+const TAB_ORDER = ['COMPANY', 'MODULES', 'FIELDS', 'USERS', 'ROLES', 'TEAM', 'PREFERENCES', 'INVENTORY', 'NOTIFICATIONS', 'BACKUP'];
 
 const SELECT_OPTIONS = {
   'backup.frequency': ['daily', 'weekly', 'monthly'],
@@ -640,7 +641,7 @@ const SettingsPage = () => {
     () => TAB_ORDER.filter((c) => {
       if (c === 'USERS' || c === 'ROLES') return manageUsers;
       if (!manageSettings) return false;
-      if (c === 'TEAM') return true;
+      if (c === 'TEAM' || c === 'FIELDS') return true;
       return grouped[c] && grouped[c].length;
     }),
     [grouped, manageUsers, manageSettings]
@@ -733,6 +734,7 @@ const SettingsPage = () => {
               else if (c === 'ROLES') meta = { label: 'Roles & Permissions', icon: ShieldCheck };
               else if (c === 'TEAM') meta = { label: 'Team Members', icon: UsersRound };
               else if (c === 'MODULES') meta = { label: 'Modules', icon: Blocks };
+              else if (c === 'FIELDS') meta = { label: 'Custom Fields', icon: FormInput };
               else meta = CATEGORY_META[c];
               const Icon = meta.icon;
               return <Tab key={c} icon={<Icon size={17} />} iconPosition="start" label={meta.label} />;
@@ -746,6 +748,8 @@ const SettingsPage = () => {
               <RolesManager notify={notify} />
             ) : activeKey === 'MODULES' ? (
               <ModulesManager notify={notify} />
+            ) : activeKey === 'FIELDS' ? (
+              <CustomFieldsManager notify={notify} />
             ) : activeKey === 'TEAM' ? (
               <TeamMembersManager notify={notify} />
             ) : activeKey === 'BACKUP' ? (

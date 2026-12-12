@@ -113,4 +113,7 @@ public class ComponentRequest {
     @Schema(description = "Component description", example = "32-bit microcontroller for IoT applications")
     @Size(max = 500, message = "Description must be at most 500 characters")
     private String description;
+
+    /** Custom field values by field key (F8); null leaves them untouched, blank clears one. */
+    private java.util.Map<String, String> customFields;
 }

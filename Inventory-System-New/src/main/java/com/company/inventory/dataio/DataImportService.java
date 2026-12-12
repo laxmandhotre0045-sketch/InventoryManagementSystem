@@ -110,6 +110,10 @@ public class DataImportService {
     private final InventoryTransactionRepository transactions;
     private final ItemCodeGenerator codes;
 
+    /** Custom fields (F8) ride along as extra columns keyed "cf.<field key>". */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.customfields.CustomFieldService customFields;
+
     /** Plan limits (F7); null only in unit tests that build this class by hand. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.company.inventory.billing.BillingService billing;
@@ -127,14 +131,70 @@ public class DataImportService {
         this.codes = codes;
     }
 
-    public static List<FieldDef> fields(String type) {
+    public List<FieldDef> fields(String type) {
         return fieldsOf(type).stream().map(Field::def).toList();
     }
 
-    private static List<Field> fieldsOf(String type) {
-        List<Field> f = FIELDS.get(type == null ? "" : type.trim().toUpperCase(Locale.ROOT));
+    private List<Field> fieldsOf(String type) {
+        String t = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
+        List<Field> f = FIELDS.get(t);
         if (f == null) throw new IllegalArgumentException("Type must be ITEMS, SUPPLIERS or STOCK");
-        return f;
+        List<com.company.inventory.customfields.CustomFieldService.Field> extra = customDefs(t);
+        if (extra.isEmpty()) return f;
+        List<Field> all = new ArrayList<>(f);
+        for (var cf : extra) {
+            String hint = switch (cf.type()) {
+                case "DROPDOWN" -> "One of: " + String.join(", ", cf.options());
+                case "DATE" -> "Date, YYYY-MM-DD";
+                case "CHECKBOX" -> "Yes or no";
+                case "NUMBER" -> "Number";
+                default -> "Custom field";
+            };
+            all.add(new Field(CF + cf.key(), cf.label(), false, (cf.required() ? "Required for new rows. " : "") + hint,
+                    List.of(cf.label().toLowerCase(Locale.ROOT), cf.key().replace('_', ' '))));
+        }
+        return all;
+    }
+
+    static final String CF = "cf.";
+
+    /** The custom field definitions that apply to an import type. */
+    public List<com.company.inventory.customfields.CustomFieldService.Field> customDefs(String type) {
+        if (customFields == null) return List.of();
+        return switch (type) {
+            case ITEMS -> customFields.list("ITEM");
+            case SUPPLIERS -> customFields.list("SUPPLIER");
+            default -> List.of();
+        };
+    }
+
+    /** Reads and checks the custom field columns of one row; problems go into {@code errs}. */
+    private static Map<String, String> customValues(Ctx ctx, List<String> row, List<com.company.inventory.customfields.CustomFieldService.Field> defs,
+                                                    boolean creating, List<String> errs) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (var f : defs) {
+            boolean mapped = ctx.req.mapping().getOrDefault(CF + f.key(), -1) >= 0;
+            String v = mapped ? ctx.get(row, CF + f.key()) : null;
+            if (v == null) {
+                if (creating && f.required()) errs.add(f.label() + " is required");
+                continue;
+            }
+            try {
+                out.put(f.key(), com.company.inventory.customfields.CustomFieldService.validate(f, v));
+            } catch (IllegalArgumentException e) {
+                errs.add(e.getMessage());
+            }
+        }
+        return out;
+    }
+
+    /** True if any of {@code incoming} differs from what is stored. */
+    private static boolean customChanged(Map<String, String> incoming, Map<String, String> stored) {
+        for (var e : incoming.entrySet()) {
+            String now = stored == null ? null : stored.get(e.getKey());
+            if (!e.getValue().equals(now) && !("false".equals(e.getValue()) && now == null)) return true;
+        }
+        return false;
     }
 
     // ---- step 1: read the file and guess the columns ------------------------------------------
@@ -257,6 +317,9 @@ public class DataImportService {
         Set<String> namesInFile = new HashSet<>();
         Set<String> barcodesInFile = new HashSet<>();
         Warehouse main = warehouses.resolve(null);
+        var cfDefs = customDefs(ITEMS);
+        Map<Long, Map<String, String>> cfStored = cfDefs.isEmpty() ? Map.of()
+                : customFields.valuesFor("ITEM", byName.values().stream().map(ComponentItem::getId).toList());
 
         List<List<String>> rows = ctx.req.rows();
         for (int i = 0; i < rows.size(); i++) {
@@ -313,6 +376,7 @@ public class DataImportService {
             boolean newCategory = catName != null && !cats.containsKey(catName.toLowerCase(Locale.ROOT));
             if (newCategory && catName.length() > 100) errs.add("Category name is too long");
 
+            Map<String, String> cfValues = customValues(ctx, row, cfDefs, existing == null, errs);
             String label = name != null ? name : existing.getComponentName();
             if (!errs.isEmpty()) {
                 ctx.results.add(new RowResult(ctx.rowNo(i), "ERROR", label, errs));
@@ -355,6 +419,10 @@ public class DataImportService {
             t.set(target.getLeadTimeDays(), lead, target::setLeadTimeDays);
             if (supplier != null) t.set(target.getPreferredSupplierId(), supplier.getId(), target::setPreferredSupplierId);
             t.set(target.getDescription(), ctx.get(row, "description"), target::setDescription);
+            if (existing != null && customChanged(cfValues, cfStored.get(existing.getId()))) {
+                t.changed = true;
+                notes.add("Custom fields updated");
+            }
 
             int delta = qty == null ? 0 : qty - before;
             if (existing != null && delta != 0) {
@@ -384,6 +452,7 @@ public class DataImportService {
                     if (delta != 0) ledger(target, main, delta, StockReason.IMPORT, "Quantity imported: " + before + " → " + (before + delta));
                 }
                 if (target.getBarcode() != null) byBarcode.put(target.getBarcode().toLowerCase(Locale.ROOT), target);
+                if (!cfValues.isEmpty()) customFields.save("ITEM", target.getId(), cfValues, false);
             }
             if (existing == null && qty != null && qty > 0) notes.add("Opening stock " + qty);
             ctx.results.add(new RowResult(ctx.rowNo(i), existing == null ? "CREATE" : "UPDATE", label, notes));
@@ -400,6 +469,9 @@ public class DataImportService {
             byName.put(s.getSupplierName().toLowerCase(Locale.ROOT), s);
         }
         Set<String> inFile = new HashSet<>();
+        var cfDefs = customDefs(SUPPLIERS);
+        Map<Long, Map<String, String>> cfStored = cfDefs.isEmpty() ? Map.of()
+                : customFields.valuesFor("SUPPLIER", byName.values().stream().map(Supplier::getId).toList());
         List<List<String>> rows = ctx.req.rows();
         for (int i = 0; i < rows.size(); i++) {
             List<String> row = rows.get(i);
@@ -411,12 +483,13 @@ public class DataImportService {
             String email = ctx.get(row, "email");
             if (email != null && !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) errs.add("Email \"" + email + "\" doesn't look right");
             if (name != null && !inFile.add(name.toLowerCase(Locale.ROOT))) errs.add("The same supplier appears more than once in the file");
+            Supplier existing = code != null ? byCode.get(code.toLowerCase(Locale.ROOT)) : null;
+            if (existing == null && name != null) existing = byName.get(name.toLowerCase(Locale.ROOT));
+            Map<String, String> cfValues = customValues(ctx, row, cfDefs, existing == null, errs);
             if (!errs.isEmpty()) {
                 ctx.results.add(new RowResult(ctx.rowNo(i), "ERROR", name == null ? "(blank)" : name, errs));
                 continue;
             }
-            Supplier existing = code != null ? byCode.get(code.toLowerCase(Locale.ROOT)) : null;
-            if (existing == null) existing = byName.get(name.toLowerCase(Locale.ROOT));
             Supplier target = existing != null ? existing : Supplier.builder().supplierName(name).status("ACTIVE").build();
             Tracker t = new Tracker();
             t.set(target.getSupplierName(), name, target::setSupplierName);
@@ -427,6 +500,7 @@ public class DataImportService {
             t.set(target.getAddress(), ctx.get(row, "address"), target::setAddress);
             t.set(target.getTaxNumber(), cut(ctx.get(row, "taxNumber"), 50), target::setTaxNumber);
             t.set(target.getNotes(), ctx.get(row, "notes"), target::setNotes);
+            if (existing != null && customChanged(cfValues, cfStored.get(existing.getId()))) t.changed = true;
             if (existing != null && !t.changed) {
                 ctx.results.add(new RowResult(ctx.rowNo(i), "UNCHANGED", name, List.of()));
                 continue;
@@ -434,6 +508,7 @@ public class DataImportService {
             if (ctx.apply) {
                 target = suppliers.save(target);
                 byName.put(target.getSupplierName().toLowerCase(Locale.ROOT), target);
+                if (!cfValues.isEmpty()) customFields.save("SUPPLIER", target.getId(), cfValues, false);
             }
             ctx.results.add(new RowResult(ctx.rowNo(i), existing == null ? "CREATE" : "UPDATE", name, List.of()));
         }

@@ -21,25 +21,38 @@ public class SupplierService {
     private final SupplierRepository supplierRepository;
     private final SupplierMapper supplierMapper;
 
+    /** Custom fields (F8); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.customfields.CustomFieldService customFields;
+
     @Transactional(readOnly = true)
     public List<SupplierDto> getAllSuppliers() {
-        return supplierRepository.findAll().stream()
+        List<SupplierDto> out = supplierRepository.findAll().stream()
                 .map(supplierMapper::toDto)
                 .collect(Collectors.toList());
+        if (customFields != null && !out.isEmpty()) {
+            var values = customFields.valuesFor("SUPPLIER", out.stream().map(SupplierDto::getId).toList());
+            out.forEach(d -> d.setCustomFields(values.getOrDefault(d.getId(), java.util.Map.of())));
+        }
+        return out;
     }
 
     @Transactional(readOnly = true)
     public SupplierDto getSupplierById(Long id) {
         Supplier supplier = supplierRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Supplier not found with id: " + id));
-        return supplierMapper.toDto(supplier);
+        SupplierDto dto = supplierMapper.toDto(supplier);
+        if (customFields != null) dto.setCustomFields(customFields.valuesOf("SUPPLIER", supplier.getId()));
+        return dto;
     }
 
     @Transactional
     public SupplierDto createSupplier(SupplierDto supplierDto) {
         Supplier supplier = supplierMapper.toEntity(supplierDto);
         supplier = supplierRepository.save(supplier);
-        return supplierMapper.toDto(supplier);
+        SupplierDto dto = supplierMapper.toDto(supplier);
+        if (customFields != null) dto.setCustomFields(customFields.save("SUPPLIER", supplier.getId(), supplierDto.getCustomFields(), true));
+        return dto;
     }
 
     @Transactional
@@ -57,7 +70,9 @@ public class SupplierService {
         existing.setNotes(supplierDto.getNotes());
         
         existing = supplierRepository.save(existing);
-        return supplierMapper.toDto(existing);
+        SupplierDto dto = supplierMapper.toDto(existing);
+        if (customFields != null) dto.setCustomFields(customFields.save("SUPPLIER", existing.getId(), supplierDto.getCustomFields(), false));
+        return dto;
     }
 
     @Transactional

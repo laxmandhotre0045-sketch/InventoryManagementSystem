@@ -34,6 +34,10 @@ public class ComponentServiceImpl implements ComponentService {
     private final ComponentRepository componentRepository;
     private final ComponentMapper componentMapper;
 
+    /** Custom fields (F8); null only in unit tests that build this class by hand. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.customfields.CustomFieldService customFields;
+
     /** Plan limits (F7); null only in unit tests that build this class by hand. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.company.inventory.billing.BillingService billing;
@@ -85,7 +89,9 @@ public class ComponentServiceImpl implements ComponentService {
         if (opening > 0) {
             recordLedger(saved, opening, com.company.inventory.entity.StockReason.OPENING, "Opening stock");
         }
-        return componentMapper.toResponse(saved);
+        ComponentResponse created = componentMapper.toResponse(saved);
+        if (customFields != null) created.setCustomFields(customFields.save("ITEM", saved.getId(), request.getCustomFields(), true));
+        return created;
     }
 
     /**
@@ -144,7 +150,9 @@ public class ComponentServiceImpl implements ComponentService {
             recordLedger(updated, after - before, com.company.inventory.entity.StockReason.EDIT,
                     "Quantity edited on the component: " + before + " → " + after);
         }
-        return componentMapper.toResponse(updated);
+        ComponentResponse response = componentMapper.toResponse(updated);
+        if (customFields != null) response.setCustomFields(customFields.save("ITEM", updated.getId(), request.getCustomFields(), false));
+        return response;
     }
 
     @Override
@@ -177,6 +185,7 @@ public class ComponentServiceImpl implements ComponentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + id));
         ComponentResponse response = componentMapper.toResponse(existing);
         projectStockService.tagComponents(java.util.List.of(response));
+        if (customFields != null) response.setCustomFields(customFields.valuesOf("ITEM", existing.getId()));
         return response;
     }
 

@@ -53,7 +53,7 @@ public class DataIoController {
 
     @GetMapping("/fields/{type}")
     public List<FieldDef> fields(@PathVariable String type) {
-        return DataImportService.fields(type);
+        return importer.fields(type);
     }
 
     @PostMapping(value = "/import/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -76,7 +76,7 @@ public class DataIoController {
 
     @GetMapping("/template/{type}")
     public ResponseEntity<byte[]> template(@PathVariable String type) {
-        DataImportService.fields(type); // validates the type
+        importer.fields(type); // validates the type
         return file(exporter.template(type), DataExportService.fileName(type, true));
     }
 

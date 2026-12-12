@@ -101,4 +101,7 @@ public class ComponentResponse {
 
     @Schema(description = "Units still set aside for projects (Σ remaining across projects)")
     private int reservedForProjects;
+
+    /** Custom field values by field key (F8); filled on single-item reads and saves. */
+    private java.util.Map<String, String> customFields;
 }

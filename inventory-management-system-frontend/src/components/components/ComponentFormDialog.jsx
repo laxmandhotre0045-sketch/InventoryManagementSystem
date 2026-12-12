@@ -7,6 +7,10 @@ import { createComponent, updateComponent } from '../../api/componentApi';
 import { createComponentCategory } from '../../api/componentCategoryApi';
 import { formatCurrency as currency, currencySymbol } from '../../utils/currency';
 import { colors } from '../../theme/tokens';
+import CustomFieldInputs from '../customFields/CustomFieldInputs';
+import useCustomFields from '../../hooks/useCustomFields';
+import { getCustomValues } from '../../api/customFieldApi';
+import { missingRequired } from '../../utils/customFields';
 
 const emptyForm = {
   componentName: '', categoryId: '', type: '', value: '', quantity: 0, minimumQuantity: 0, unitPrice: '',
@@ -58,12 +62,20 @@ const ComponentFormDialog = ({
   const [newCategoryOpen, setNewCategoryOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [savingCategory, setSavingCategory] = useState(false);
+  // Custom fields (F8): definitions for items, and this item's values.
+  const { fields: customFields, reload: reloadCustomFields } = useCustomFields('ITEM');
+  const [custom, setCustom] = useState({});
 
   // Fill the form each time the dialog opens, for whichever row (or new item) it is for.
   useEffect(() => {
     if (!open) return;
     setForm(component ? formFromRow(component) : { ...emptyForm, ...(initialValues || {}) });
-  }, [open, component, initialValues]);
+    setCustom(component?.customFields || {});
+    reloadCustomFields();
+    if (component?.id && !component.customFields) {
+      getCustomValues('ITEM', [component.id]).then((v) => setCustom(v?.[component.id] || {})).catch(() => {});
+    }
+  }, [open, component, initialValues, reloadCustomFields]);
 
   /** The category the open form will save into. */
   const formCategory = categories.find((c) => c.id === Number(form.categoryId)) || null;
@@ -128,6 +140,11 @@ const ComponentFormDialog = ({
       notify('Please enter a Value (e.g. 4.7kΩ, 100µF)', 'error');
       return;
     }
+    const missing = missingRequired(customFields, custom);
+    if (missing.length) {
+      notify(`Please fill in: ${missing.join(', ')}`, 'error');
+      return;
+    }
     try {
       // itemCode is system-generated — never sent to the API.
       const payload = {
@@ -141,6 +158,8 @@ const ComponentFormDialog = ({
         // Blank shelf/bin = "on the rack, exact bin not recorded" — shown on the rack in 3D.
         shelfNo: form.shelfNo === '' || form.shelfNo == null ? null : Number(form.shelfNo),
         binNo: form.binNo === '' || form.binNo == null ? null : Number(form.binNo),
+        // Only the fields this company defines; blank clears a value.
+        customFields: Object.fromEntries(customFields.map((f) => [f.key, custom[f.key] ?? ''])),
       };
       delete payload.itemCode;
       // Named in the confirmation so a component landing somewhere other than the
@@ -278,6 +297,7 @@ const ComponentFormDialog = ({
             <Grid item xs={12}><TextField label="Description" fullWidth multiline rows={2} value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })} /></Grid>
           </Grid>
+          <CustomFieldInputs fields={customFields} values={custom} onChange={(k, v) => setCustom((c) => ({ ...c, [k]: v }))} />
         </DialogContent>
         <DialogActions>
           <Button variant="text" onClick={() => onClose()}>Cancel</Button>

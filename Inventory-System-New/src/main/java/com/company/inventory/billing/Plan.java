@@ -12,13 +12,13 @@ import com.company.inventory.modules.AppModule;
  * Change prices or limits here — the billing page and the server read this one table.
  */
 public enum Plan {
-    FREE("Free", 0, 2, 200, 1, 10,
+    FREE("Free", 0, 2, 200, 1, 10, 3,
             EnumSet.of(AppModule.STORAGE_3D, AppModule.PURCHASE_ORDERS, AppModule.FAULTS, AppModule.LIBRARY)),
-    STARTER("Starter", 999, 5, 2_000, 3, 100,
+    STARTER("Starter", 999, 5, 2_000, 3, 100, 10,
             EnumSet.of(AppModule.STORAGE_3D, AppModule.LIBRARY)),
-    GROWTH("Growth", 2_499, 20, 20_000, 10, 1_000,
+    GROWTH("Growth", 2_499, 20, 20_000, 10, 1_000, 30,
             EnumSet.noneOf(AppModule.class)),
-    BUSINESS("Business", 5_999, -1, -1, -1, -1,
+    BUSINESS("Business", 5_999, -1, -1, -1, -1, -1,
             EnumSet.noneOf(AppModule.class));
 
     public static final int TRIAL_DAYS = 14;
@@ -30,15 +30,17 @@ public enum Plan {
     private final int items;
     private final int locations;
     private final int aiReads;
+    private final int customFields;
     private final Set<AppModule> excluded;
 
-    Plan(String label, int monthlyPrice, int users, int items, int locations, int aiReads, Set<AppModule> excluded) {
+    Plan(String label, int monthlyPrice, int users, int items, int locations, int aiReads, int customFields, Set<AppModule> excluded) {
         this.label = label;
         this.monthlyPrice = monthlyPrice;
         this.users = users;
         this.items = items;
         this.locations = locations;
         this.aiReads = aiReads;
+        this.customFields = customFields;
         this.excluded = excluded;
     }
 
@@ -54,6 +56,7 @@ public enum Plan {
             case ITEMS -> items;
             case LOCATIONS -> locations;
             case AI_READS -> aiReads;
+            case CUSTOM_FIELDS -> customFields;
         };
     }
 

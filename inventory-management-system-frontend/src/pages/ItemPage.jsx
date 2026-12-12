@@ -14,6 +14,9 @@ import {
   ListChecks, ShoppingCart,
 } from 'lucide-react';
 import { getComponentById } from '../api/componentApi';
+import CustomFieldValue from '../components/customFields/CustomFieldValue';
+import useCustomFields from '../hooks/useCustomFields';
+import { fieldType } from '../utils/customFields';
 import { getPartLocations } from '../api/warehouseApi';
 import { getMovements } from '../api/ledgerApi';
 import axiosClient from '../api/axiosClient';
@@ -93,6 +96,7 @@ const ItemPage = () => {
   const canEdit = can(P.COMPONENTS_EDIT);
   const canLedger = can(P.STOCK_ADJUST);
   const [item, setItem] = useState(null);
+  const { fields: customFields } = useCustomFields('ITEM');
   const [ins, setIns] = useState(null);
   const [locations, setLocations] = useState([]);
   const [moves, setMoves] = useState(null);
@@ -443,6 +447,27 @@ const ItemPage = () => {
                   ))}
                 </Box>
                 {item.description && <Typography sx={{ fontSize: '0.8125rem', color: colors.textSecondary, mt: 1.5, whiteSpace: 'pre-wrap' }}>{item.description}</Typography>}
+                {customFields.length > 0 && (
+                  <>
+                    <Typography sx={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '.05em', color: colors.textMuted, mt: 2.25, mb: 1 }}>YOUR FIELDS</Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+                      {customFields.map((f) => {
+                        const t = fieldType(f.type);
+                        return (
+                          <Box key={f.key} sx={{ p: 1.1, borderRadius: 1.5, bgcolor: colors.canvas, border: `1px solid ${colors.border}`, borderLeft: `3px solid ${t.color}`,
+                            gridColumn: f.type === 'LONG_TEXT' ? '1 / -1' : undefined }}>
+                            <Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                              <t.icon size={11} color={t.color} />{f.label}
+                            </Typography>
+                            <Typography component="div" sx={{ fontSize: '0.8125rem', fontWeight: 600, wordBreak: 'break-word' }}>
+                              <CustomFieldValue field={f} value={item.customFields?.[f.key]} />
+                            </Typography>
+                          </Box>
+                        );
+                      })}
+                    </Box>
+                  </>
+                )}
               </Grid>
               <Grid item xs={12} md={7}>
                 <SpecificationsEditor itemType="components" itemId={item.id} canEdit={canEdit} />
