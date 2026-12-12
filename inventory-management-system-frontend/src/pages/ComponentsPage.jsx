@@ -18,6 +18,9 @@ import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import ComponentDetailsDrawer from '../components/components/ComponentDetailsDrawer';
 import ComponentFormDialog from '../components/components/ComponentFormDialog';
+import CustomFieldValue from '../components/customFields/CustomFieldValue';
+import useCustomListValues from '../hooks/useCustomListValues';
+import { formatCustomValue } from '../utils/customFields';
 import MoveComponentsDialog from '../components/components/MoveComponentsDialog';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
@@ -43,6 +46,8 @@ const ComponentsPage = () => {
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const [rows, setRows] = useState([]);
+  // Custom fields marked "show in list" become extra columns (F8).
+  const { listFields, values: customValues } = useCustomListValues('ITEM', rows);
   const [lowStock, setLowStock] = useState([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(0);
@@ -282,6 +287,11 @@ const ComponentsPage = () => {
     { field: 'category', headerName: 'Category', render: (row) => row.category || <Box component="span" sx={{ color: colors.textMuted }}>—</Box> },
     { field: 'type', headerName: 'Type', render: (row) => row.type || <Box component="span" sx={{ color: colors.textMuted }}>—</Box> },
     { field: 'value', headerName: 'Value', render: (row) => row.value || <Box component="span" sx={{ color: colors.textMuted }}>—</Box> },
+    ...listFields.map((f) => ({
+      field: `cf_${f.key}`, headerName: f.label,
+      exportValue: (row) => formatCustomValue(f, customValues[row.id]?.[f.key]),
+      render: (row) => <CustomFieldValue field={f} value={customValues[row.id]?.[f.key]} />,
+    })),
     {
       field: 'quantity', headerName: 'Quantity', align: 'right',
       render: (row) => (

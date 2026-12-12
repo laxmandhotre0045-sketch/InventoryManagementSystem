@@ -46,9 +46,15 @@ public class DataExportService {
     private final SupplierRepository suppliers;
     private final WarehouseRepository warehouseRepo;
     private final WarehouseService warehouses;
+    private final DataImportService importer;
+
+    /** Custom fields (F8) are exported as extra columns after the built-in ones. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.customfields.CustomFieldService customFields;
 
     public DataExportService(ComponentRepository components, SupplierRepository suppliers, WarehouseRepository warehouseRepo,
-                             WarehouseService warehouses) {
+                             WarehouseService warehouses, DataImportService importer) {
+        this.importer = importer;
         this.components = components;
         this.suppliers = suppliers;
         this.warehouseRepo = warehouseRepo;
@@ -57,10 +63,10 @@ public class DataExportService {
 
     public byte[] export(String type) {
         String t = type.trim().toUpperCase();
-        List<FieldDef> fields = DataImportService.fields(t);
+        List<FieldDef> fields = importer.fields(t);
         List<List<Object>> rows = switch (t) {
-            case DataImportService.ITEMS -> itemRows();
-            case DataImportService.SUPPLIERS -> supplierRows();
+            case DataImportService.ITEMS -> withCustom(t, "ITEM", itemRows());
+            case DataImportService.SUPPLIERS -> withCustom(t, "SUPPLIER", supplierRows());
             default -> stockRows();
         };
         return workbook(title(t), fields, rows, false);
@@ -69,14 +75,16 @@ public class DataExportService {
     /** An empty sheet with the right columns, one example row and a help sheet. */
     public byte[] template(String type) {
         String t = type.trim().toUpperCase();
-        List<FieldDef> fields = DataImportService.fields(t);
+        List<FieldDef> fields = importer.fields(t);
         List<Object> example = switch (t) {
             case DataImportService.ITEMS -> List.of("", "LM358 Op-amp", "IC", "Op-amp", "LM358", "pcs", 50, 10, 100, 50, 12.5, "8901234567890", "A", 2, 4, "", 7, "Dual op-amp, DIP-8");
             case DataImportService.SUPPLIERS -> List.of("", "Acme Components", "Ravi Kumar", "+91 98765 43210", "sales@acme.example", "Pune, Maharashtra", "27ABCDE1234F1Z5", "");
             default -> List.of("C0001", "", "", 120, "");
         };
         List<List<Object>> rows = new ArrayList<>();
-        rows.add(example);
+        List<Object> row = new ArrayList<>(example);
+        for (int i = example.size(); i < fields.size(); i++) row.add("");
+        rows.add(row);
         return workbook(title(t), fields, rows, true);
     }
 
@@ -94,6 +102,30 @@ public class DataExportService {
 
     // ---- rows --------------------------------------------------------------------------------
 
+    /** Appends one column per custom field; the record id rides in a hidden last cell until here. */
+    private List<List<Object>> withCustom(String type, String entity, List<List<Object>> rows) {
+        var defs = importer.customDefs(type);
+        List<List<Object>> out = new ArrayList<>();
+        Map<Long, Map<String, String>> values = defs.isEmpty() ? Map.of()
+                : customFields.valuesFor(entity, rows.stream().map(r -> (Long) r.get(r.size() - 1)).toList());
+        for (List<Object> r : rows) {
+            List<Object> row = new ArrayList<>(r.subList(0, r.size() - 1));
+            Map<String, String> v = values.getOrDefault((Long) r.get(r.size() - 1), Map.of());
+            for (var d : defs) {
+                String raw = v.get(d.key());
+                Object cell = raw;
+                if (raw != null && "NUMBER".equals(d.type())) {
+                    try { cell = new java.math.BigDecimal(raw); } catch (NumberFormatException e) { cell = raw; }
+                } else if (raw != null && "CHECKBOX".equals(d.type())) {
+                    cell = "true".equals(raw) ? "Yes" : "No";
+                }
+                row.add(cell);
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
     private List<List<Object>> itemRows() {
         Map<Long, String> supplierNames = new HashMap<>();
         for (Supplier s : suppliers.findAll()) supplierNames.put(s.getId(), s.getSupplierName());
@@ -106,7 +138,7 @@ public class DataExportService {
                         c.getType(), c.getValue(), c.getUnit(), c.getQuantity(), c.getMinimumQuantity(), c.getMaxQuantity(),
                         c.getReorderQty(), c.getUnitPrice(), c.getBarcode(), c.getRackNo(), c.getShelfNo(), c.getBinNo(),
                         c.getPreferredSupplierId() == null ? null : supplierNames.get(c.getPreferredSupplierId()),
-                        c.getLeadTimeDays(), c.getDescription())));
+                        c.getLeadTimeDays(), c.getDescription(), c.getId())));
         return out;
     }
 
@@ -116,7 +148,7 @@ public class DataExportService {
                 .filter(s -> !"ARCHIVED".equalsIgnoreCase(s.getStatus()))
                 .sorted(Comparator.comparing(Supplier::getSupplierName, String.CASE_INSENSITIVE_ORDER))
                 .forEach(s -> out.add(java.util.Arrays.asList(s.getSupplierCode(), s.getSupplierName(), s.getContactPerson(),
-                        s.getPhone(), s.getEmail(), s.getAddress(), s.getTaxNumber(), s.getNotes())));
+                        s.getPhone(), s.getEmail(), s.getAddress(), s.getTaxNumber(), s.getNotes(), s.getId())));
         return out;
     }
 

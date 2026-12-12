@@ -20,4 +20,6 @@ public class SupplierDto {
     private String taxNumber;
     private String status;
     private String notes;
+    /** Custom field values by field key (F8); null leaves them untouched. */
+    private java.util.Map<String, String> customFields;
 }

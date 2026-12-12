@@ -3,7 +3,7 @@ import { Alert, Box, Button, CircularProgress, Dialog, Skeleton, Snackbar, Toolt
 import { keyframes } from '@mui/system';
 import {
   Gem, Users, Boxes, MapPinned, Sparkles, Check, X, Crown, Rocket, Sprout, Printer, ShieldCheck,
-  CalendarClock, FlaskConical, CreditCard, PartyPopper, Undo2, Receipt,
+  CalendarClock, FlaskConical, CreditCard, PartyPopper, Undo2, Receipt, FormInput,
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
@@ -31,6 +31,7 @@ const METRICS = [
   { key: 'ITEMS', label: 'Items', short: 'items', icon: Boxes },
   { key: 'LOCATIONS', label: 'Locations', short: 'locations', icon: MapPinned },
   { key: 'AI_READS', label: 'AI invoice reads / month', short: 'AI invoice reads a month', icon: Sparkles },
+  { key: 'CUSTOM_FIELDS', label: 'Custom fields', short: 'custom fields', icon: FormInput },
 ];
 const MODULE_ROWS = [
   { key: 'PURCHASE_ORDERS', label: 'Purchase orders & reorder planner' },
@@ -195,7 +196,7 @@ const BillingPage = () => {
 
       {/* ---- Usage meters ---- */}
       <Typography sx={{ fontWeight: 750, fontSize: '1.0625rem', mt: 3.5, mb: 1.5 }}>Usage</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, 1fr)' }, gap: 2 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(5, 1fr)' }, gap: 2 }}>
         {METRICS.map((m, i) => {
           const u = data.usage?.[m.key] || { used: 0, limit: -1 };
           const unlimited = u.limit < 0;

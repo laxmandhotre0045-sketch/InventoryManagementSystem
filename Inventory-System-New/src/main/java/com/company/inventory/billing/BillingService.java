@@ -101,6 +101,7 @@ public class BillingService {
             case ITEMS -> jdbc.queryForObject(
                     "SELECT COUNT(*) FROM components WHERE company_id = ? AND (status IS NULL OR status <> 'ARCHIVED')", Long.class, company);
             case LOCATIONS -> jdbc.queryForObject("SELECT COUNT(*) FROM warehouses WHERE company_id = ? AND active = 1", Long.class, company);
+            case CUSTOM_FIELDS -> jdbc.queryForObject("SELECT COUNT(*) FROM custom_fields WHERE company_id = ?", Long.class, company);
             case AI_READS -> jdbc.query("SELECT used FROM usage_counters WHERE company_id = ? AND metric = ? AND period = ?",
                     rs -> rs.next() ? rs.getLong(1) : 0L, company, metric.name(), YearMonth.now().toString());
         };
