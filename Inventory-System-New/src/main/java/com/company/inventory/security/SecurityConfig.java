@@ -101,6 +101,9 @@ public class SecurityConfig {
                         // ---- Batches, serials & expiry (F13) ------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/lots", api + "/lots/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/lots/**").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        // ---- Reservations (F14) ----------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.POST, api + "/stock-ledger/adjust").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(HttpMethod.GET, api + "/stock-ledger/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/stock-ledger/**").denyAll()

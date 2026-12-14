@@ -1,5 +1,5 @@
 import {
-  Cpu, Warehouse, MapPinned, ClipboardCheck, CalendarClock, Undo2, ShieldAlert, FolderKanban, ClipboardList, ShoppingCart, Library,
+  Cpu, Warehouse, MapPinned, ClipboardCheck, CalendarClock, BookmarkCheck, Undo2, ShieldAlert, FolderKanban, ClipboardList, ShoppingCart, Library,
 } from 'lucide-react';
 
 /**
@@ -19,6 +19,8 @@ export const MODULES = [
     desc: 'Physical stock-takes and cycle counts with variance review.', paths: ['/stock-counts'] },
   { key: 'BATCHES', setting: 'modules.batches', label: 'Batches & expiry', icon: CalendarClock, color: '#B9772B',
     desc: 'Batch and serial numbers, expiry dates, first-expiry-first picking and recalls.', paths: ['/batches'] },
+  { key: 'RESERVATIONS', setting: 'modules.reservations', label: 'Reservations', icon: BookmarkCheck, color: '#3D74C4',
+    desc: 'Set stock aside for customers and orders, deliver in parts, holds that expire.', paths: ['/reservations'] },
   { key: 'RETURNS', setting: 'modules.returns', label: 'Returns & scrap', icon: Undo2, color: '#D9822B',
     desc: 'Return goods to suppliers, track credit notes and write off scrap.', paths: ['/returns'] },
   { key: 'FAULTS', setting: 'modules.faults', label: 'Faults & replacements', icon: ShieldAlert, color: '#C1524A',

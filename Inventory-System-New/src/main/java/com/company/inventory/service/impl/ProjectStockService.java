@@ -365,7 +365,7 @@ public class ProjectStockService {
     }
 
     /** Units of a component still set aside for projects (allocated minus used, per project). */
-    private int reservedForProjects(Long componentId) {
+    public int reservedForProjects(Long componentId) {
         return tagsFor(List.of(componentId)).getOrDefault(componentId, List.of()).stream()
                 .mapToInt(ComponentProjectTag::getRemaining).sum();
     }

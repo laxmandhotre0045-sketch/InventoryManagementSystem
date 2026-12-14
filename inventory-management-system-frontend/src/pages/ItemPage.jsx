@@ -11,9 +11,12 @@ import {
 import {
   ArrowLeft, CircuitBoard, Pencil, Printer, Box as BoxIcon, MapPin, TrendingDown, TrendingUp, Timer, Wallet, Truck,
   ClipboardCheck, Barcode, ArrowDownLeft, ArrowUpRight, FolderOpen, ShieldAlert, Undo2, Flame, PackageCheck, History,
-  ListChecks, ShoppingCart, Layers3,
+  ListChecks, ShoppingCart, Layers3, BookmarkCheck,
 } from 'lucide-react';
 import LotsPanel from '../components/lots/LotsPanel';
+import ReserveDialog from '../components/reservations/ReserveDialog';
+import { getItemReservations } from '../api/reservationApi';
+import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { getComponentById } from '../api/componentApi';
 import CustomFieldValue from '../components/customFields/CustomFieldValue';
 import useCustomFields from '../hooks/useCustomFields';
@@ -52,6 +55,7 @@ const LOCATION_COLORS = ['#3466B5', '#3C8C6A', '#C08536', '#6B5CA5', '#2E8FA3', 
 const moveMeta = (m) => {
   const r = m.reason || '';
   if (r.startsWith('TRANSFER')) return { icon: MapPin, color: '#7E6CC4' };
+  if (r === 'RESERVATION') return { icon: BookmarkCheck, color: '#3D74C4' };
   if (r === 'SCRAP') return { icon: Flame, color: '#C1524A' };
   if (r.startsWith('RETURN')) return { icon: Undo2, color: '#C98A2E' };
   if (r === 'ADJUST_COUNT') return { icon: ClipboardCheck, color: '#C98A2E' };
@@ -104,6 +108,10 @@ const ItemPage = () => {
   const [error, setError] = useState('');
   const [tab, setTab] = useState(0);
   const [snack, setSnack] = useState(null);
+  const { moduleOn } = useCompanyPrefs();
+  const reserveOn = moduleOn('RESERVATIONS');
+  const [avail, setAvail] = useState(null);
+  const [reserving, setReserving] = useState(false);
   const notify = useCallback((message, severity = 'success') => setSnack({ message, severity }), []);
 
   const load = useCallback(() => {
@@ -113,7 +121,8 @@ const ItemPage = () => {
     getPartLocations(id).then((l) => setLocations(l || [])).catch(() => setLocations([]));
     if (canLedger) getMovements({ componentId: id, page: 0, size: 40 }).then((r) => setMoves(r.items || [])).catch(() => setMoves([]));
     else setMoves([]);
-  }, [id, canLedger]);
+    if (reserveOn) getItemReservations(id).then(setAvail).catch(() => setAvail(null));
+  }, [id, canLedger, reserveOn]);
   useEffect(() => { load(); }, [load]);
 
   const chart = useMemo(() => (ins?.daily || []).map((d) => ({ ...d, label: day(d.date), out: -d.out })), [ins]);
@@ -164,6 +173,7 @@ const ItemPage = () => {
               {canEdit && <Button size="small" variant="contained" startIcon={<Pencil size={14} />} onClick={() => navigate(`/components?edit=${item.id}`)}>Edit</Button>}
               <Button size="small" variant="outlined" startIcon={<Printer size={14} />} onClick={() => printPartLabels([item])}>Print label</Button>
               <Button size="small" variant="outlined" startIcon={<BoxIcon size={14} />} onClick={() => navigate(locateIn3dPath(item.id))}>Show in 3D room</Button>
+              {canLedger && reserveOn && <Button size="small" variant="outlined" startIcon={<BookmarkCheck size={14} />} onClick={() => setReserving(true)}>Reserve</Button>}
               {canLedger && <Button size="small" variant="text" startIcon={<History size={14} />} onClick={() => navigate(`/stock-ledger?componentId=${item.id}`)}>Full history</Button>}
             </Box>
           </Box>
@@ -176,7 +186,13 @@ const ItemPage = () => {
               <Typography sx={{ fontSize: '0.75rem', color: colors.textMuted }}>On hand{item.unit ? ` (${item.unit})` : ''}</Typography>
               <Typography sx={{ fontWeight: 750, color: h.color }}>{h.label}</Typography>
               <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary, mt: 0.5 }}>Reorder at {item.minimumQuantity ?? 0}{max ? ` · max ${max}` : ''}</Typography>
-              {item.reservedForProjects > 0 && (
+              {avail && (avail.held > 0 || avail.forProjects > 0) ? (
+                <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary }}>
+                  {avail.forProjects > 0 && `${avail.forProjects} for projects · `}
+                  {avail.held > 0 && <span style={{ color: '#3D74C4', cursor: 'pointer' }} onClick={() => navigate('/reservations')}>{avail.held} reserved · </span>}
+                  <b style={{ color: colors.success }}>{avail.free} free</b>
+                </Typography>
+              ) : item.reservedForProjects > 0 && (
                 <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary }}>{item.reservedForProjects} for projects · {Math.max(qty - item.reservedForProjects, 0)} free</Typography>
               )}
             </Box>
@@ -439,6 +455,9 @@ const ItemPage = () => {
           <Snackbar open={!!snack} autoHideDuration={3500} onClose={() => setSnack(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
             {snack ? <Alert severity={snack.severity} variant="filled" onClose={() => setSnack(null)}>{snack.message}</Alert> : <span />}
           </Snackbar>
+          <ReserveDialog open={reserving} item={item}
+            onClose={() => setReserving(false)}
+            onSaved={(r) => { setReserving(false); notify(`Reserved ${r.quantity} ${r.unit} for ${r.reservedFor} (${r.refNo})`); load(); }} />
           {tab === 3 && (
             <Grid container spacing={2.5}>
               <Grid item xs={12} md={5}>
