@@ -254,6 +254,23 @@ public class ReservationService {
         return get(id);
     }
 
+    /**
+     * Marks units of a reservation as delivered by someone else's stock movement (a sales
+     * order shipment moves the stock itself, tagged SALE). Returns how many were taken.
+     */
+    @Transactional
+    public int consume(long id, int quantity, String by) {
+        long co = company();
+        Reservation r = get(id);
+        if (!"ACTIVE".equals(r.status()) || quantity <= 0) return 0;
+        int take = Math.min(quantity, r.remaining());
+        boolean done = r.fulfilledQty() + take >= r.quantity();
+        jdbc.update("UPDATE stock_reservations SET fulfilled_qty = fulfilled_qty + ?, status = ?, closed_by = ?, closed_at = ? "
+                + "WHERE id = ? AND company_id = ?",
+                DbTime.args(take, done ? "FULFILLED" : "ACTIVE", done ? by : null, done ? LocalDateTime.now() : null, id, co));
+        return take;
+    }
+
     /** Lets the units go without delivering them. */
     @Transactional
     public Reservation release(long id, String by) {

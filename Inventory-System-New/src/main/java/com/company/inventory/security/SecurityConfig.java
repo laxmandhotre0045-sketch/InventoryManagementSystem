@@ -107,6 +107,9 @@ public class SecurityConfig {
                         .requestMatchers(api + "/item-groups", api + "/item-groups/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
                         .requestMatchers(api + "/kits/*/build", api + "/kits/*/break").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(api + "/kits", api + "/kits/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        // ---- Sales (F23) -------------------------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_VIEW))
+                        .requestMatchers(api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_EDIT))
                         // ---- Reservations (F14) ----------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.STOCK_ADJUST))

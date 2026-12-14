@@ -5,7 +5,7 @@ import {
 import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban,
   ShoppingCart, Store, BarChart3, Settings, Gem, ArrowLeftRight, Warehouse, BookOpenCheck, ScrollText, MapPinned, ClipboardList, Sparkles, ClipboardCheck, ShieldAlert,
-  Undo2, FileSpreadsheet, CalendarClock, BookmarkCheck, Puzzle, Scale,
+  Undo2, FileSpreadsheet, CalendarClock, BookmarkCheck, Puzzle, Scale, ShoppingBag,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
@@ -31,6 +31,7 @@ const menuItems = [
   { label: 'Batches & Expiry', path: '/batches', icon: CalendarClock, perm: P.COMPONENTS_VIEW },
   { label: 'Reservations', path: '/reservations', icon: BookmarkCheck, perm: P.COMPONENTS_VIEW },
   { label: 'Variants & Kits', path: '/kits', icon: Puzzle, perm: P.COMPONENTS_VIEW },
+  { label: 'Sales Orders', path: '/sales-orders', icon: ShoppingBag, perm: P.SALES_VIEW },
   { label: 'Returns & Scrap', path: '/returns', icon: Undo2, perm: P.COMPONENTS_VIEW },
   { label: 'Faults & Replacements', path: '/faults', icon: ShieldAlert, perm: [P.COMPONENTS_VIEW, P.EQUIPMENT_VIEW, P.REPORTS_VIEW] },
   { label: 'Projects', path: '/projects', icon: FolderKanban, perm: P.PROJECTS_VIEW },

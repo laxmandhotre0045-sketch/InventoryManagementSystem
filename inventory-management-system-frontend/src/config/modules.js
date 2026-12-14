@@ -1,5 +1,5 @@
 import {
-  Cpu, Warehouse, MapPinned, ClipboardCheck, CalendarClock, BookmarkCheck, Puzzle, Undo2, ShieldAlert, FolderKanban, ClipboardList, ShoppingCart, Library,
+  Cpu, Warehouse, MapPinned, ClipboardCheck, CalendarClock, BookmarkCheck, Puzzle, ShoppingBag, Undo2, ShieldAlert, FolderKanban, ClipboardList, ShoppingCart, Library,
 } from 'lucide-react';
 
 /**
@@ -23,6 +23,8 @@ export const MODULES = [
     desc: 'Set stock aside for customers and orders, deliver in parts, holds that expire.', paths: ['/reservations'] },
   { key: 'KITS', setting: 'modules.kits', label: 'Variants & kits', icon: Puzzle, color: '#2E8FA3',
     desc: 'Item groups with a variant grid, and kits built from parts in one step.', paths: ['/kits'] },
+  { key: 'SALES', setting: 'modules.sales', label: 'Sales orders', icon: ShoppingBag, color: '#3466B5',
+    desc: 'Customers, sales orders that reserve stock, part shipments and back-orders.', paths: ['/sales-orders'] },
   { key: 'RETURNS', setting: 'modules.returns', label: 'Returns & scrap', icon: Undo2, color: '#D9822B',
     desc: 'Return goods to suppliers, track credit notes and write off scrap.', paths: ['/returns'] },
   { key: 'FAULTS', setting: 'modules.faults', label: 'Faults & replacements', icon: ShieldAlert, color: '#C1524A',
