@@ -18,6 +18,7 @@ public enum AppModule {
     LOCATIONS("Multiple locations", List.of("/warehouses"), List.of()),
     STOCK_COUNTS("Stock counts", List.of(), List.of("/stock-counts")),
     BATCHES("Batches & expiry", List.of("/lots"), List.of()),
+    RESERVATIONS("Reservations", List.of("/reservations"), List.of()),
     RETURNS("Returns & scrap", List.of(), List.of("/stock-returns")),
     FAULTS("Faults & replacements", List.of("/faults"), List.of()),
     PROJECTS("Projects", List.of("/projects", "/project-usage", "/used-components", "/bom"), List.of()),
