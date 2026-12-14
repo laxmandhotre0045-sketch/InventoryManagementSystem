@@ -107,6 +107,12 @@ public class SecurityConfig {
                         .requestMatchers(api + "/item-groups", api + "/item-groups/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
                         .requestMatchers(api + "/kits/*/build", api + "/kits/*/break").hasAuthority(perm(Permission.STOCK_ADJUST))
                         .requestMatchers(api + "/kits", api + "/kits/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        // ---- Approvals (F24): anyone signed in sees the inbox (deciding is checked per
+                        // rule); rules are company settings ---------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/approvals").authenticated()
+                        .requestMatchers(api + "/approvals/rules", api + "/approvals/rules/**").hasAuthority(perm(Permission.SETTINGS_MANAGE))
+                        .requestMatchers(HttpMethod.POST, api + "/approvals/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))
+                        .requestMatchers(HttpMethod.POST, api + "/approvals/*/decide").authenticated()
                         // ---- Sales (F23) -------------------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_VIEW))
                         .requestMatchers(api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_EDIT))

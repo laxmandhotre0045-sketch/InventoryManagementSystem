@@ -36,6 +36,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const STATUS = {
   DRAFT: { label: 'Draft', color: '#7B8494' },
+  PENDING: { label: 'Awaiting approval', color: '#B45FA8' },
   CONFIRMED: { label: 'Confirmed', color: '#3466B5' },
   PARTIAL: { label: 'Part shipped', color: '#C98A2E' },
   SHIPPED: { label: 'Shipped', color: '#3C8C6A' },
@@ -270,7 +271,7 @@ const ShipDialog = ({ order, onClose, onDone }) => {
 // ============================================================================================
 
 const STEPS = ['Draft', 'Confirmed', 'Shipping', 'Done'];
-const stepOf = (s) => ({ DRAFT: 0, CONFIRMED: 1, PARTIAL: 2, SHIPPED: 4, CLOSED: 4, CANCELLED: 0 }[s] ?? 0);
+const stepOf = (s) => ({ DRAFT: 0, PENDING: 0, CONFIRMED: 1, PARTIAL: 2, SHIPPED: 4, CLOSED: 4, CANCELLED: 0 }[s] ?? 0);
 
 const OrderDrawer = ({ id, version, canEdit, onClose, onEdit, onShip, onChanged, notify }) => {
   const navigate = useNavigate();
@@ -356,15 +357,22 @@ const OrderDrawer = ({ id, version, canEdit, onClose, onEdit, onShip, onChanged,
               ))}
             </>
           )}
+          {o.approval && (
+            <Alert severity="warning" sx={{ mt: 2 }} action={<Button size="small" color="inherit" onClick={() => navigate('/approvals')}>Approvals</Button>}>
+              Waiting for approval: {o.approval.reason}. Asked by {o.approval.requestedBy}.
+            </Alert>
+          )}
           {o.notes && <Alert severity="info" sx={{ mt: 2 }}>{o.notes}</Alert>}
 
           {canEdit && (
             <Box sx={{ display: 'flex', gap: 1, mt: 3, flexWrap: 'wrap' }}>
-              {o.status === 'DRAFT' && <Button variant="contained" startIcon={<CheckCircle2 size={16} />} onClick={() => act(() => confirmSalesOrder(o.id), `${o.soNumber} confirmed — stock reserved`)}>Confirm & reserve</Button>}
+              {o.status === 'DRAFT' && <Button variant="contained" startIcon={<CheckCircle2 size={16} />}
+                onClick={() => confirmSalesOrder(o.id).then((r) => { setO(r); notify(r.status === 'PENDING' ? `${o.soNumber} sent for approval` : `${o.soNumber} confirmed — stock reserved`); onChanged(); }).catch((e) => notify(errText(e)))}>Confirm & reserve</Button>}
               {o.status === 'DRAFT' && <Button startIcon={<Pencil size={15} />} onClick={() => onEdit(o)}>Edit</Button>}
               {open && <Button variant="contained" color="success" startIcon={<Truck size={16} />} onClick={() => onShip(o)} disabled={!o.lines.some((l) => l.canShip > 0)}>Ship…</Button>}
               <Box sx={{ flex: 1 }} />
               {o.status === 'DRAFT' && <Button color="error" startIcon={<Trash2 size={15} />} onClick={() => setAsk('delete')}>Delete</Button>}
+              {o.status === 'PENDING' && <Button color="error" startIcon={<XCircle size={15} />} onClick={() => setAsk('cancel')}>Withdraw & cancel</Button>}
               {open && <Button color="error" startIcon={<XCircle size={15} />} onClick={() => setAsk('cancel')}>{o.lines.some((l) => l.shipped > 0) ? 'Close order' : 'Cancel order'}</Button>}
             </Box>
           )}
@@ -502,7 +510,7 @@ const SalesOrdersPage = () => {
                 InputProps={{ startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment> }} />
               {tab === 0 && (
                 <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)}>
-                  {[['OPEN', 'Open'], ['DRAFT', 'Drafts'], ['SHIPPED', 'Shipped'], ['ALL', 'All']].map(([v, l]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none' }}>{l}</ToggleButton>)}
+                  {[['OPEN', 'Open'], ['DRAFT', 'Drafts'], ['PENDING', 'Approval'], ['SHIPPED', 'Shipped'], ['ALL', 'All']].map(([v, l]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none' }}>{l}</ToggleButton>)}
                 </ToggleButtonGroup>
               )}
             </Box>
@@ -587,7 +595,7 @@ const SalesOrdersPage = () => {
       <OrderDrawer id={openId} version={version} canEdit={canEdit} onClose={() => setOpenId(null)} notify={setToast} onChanged={load}
         onEdit={(o) => setEditor({ order: o })} onShip={(o) => setShip(o)} />
       <OrderDialog edit={editor} customers={customers} items={items} onClose={() => setEditor(null)} onNewCustomer={() => setCustEdit({})}
-        onSaved={(o, confirmed) => { setEditor(null); setToast(`${o.soNumber} ${confirmed ? 'confirmed — stock reserved' : 'saved as draft'}`); load(); setOpenId(o.id); setVersion((v) => v + 1); }} />
+        onSaved={(o, confirmed) => { setEditor(null); setToast(`${o.soNumber} ${o.status === 'PENDING' ? 'sent for approval' : confirmed ? 'confirmed — stock reserved' : 'saved as draft'}`); load(); setOpenId(o.id); setVersion((v) => v + 1); }} />
       <ShipDialog order={ship} onClose={() => setShip(null)}
         onDone={(o) => { setShip(null); setToast(o.status === 'SHIPPED' ? `${o.soNumber} fully shipped` : `Shipped — ${o.soNumber} is part shipped`); load(); setVersion((v) => v + 1); }} />
       <CustomerDialog edit={custEdit} onClose={() => setCustEdit(null)} onSaved={(c) => { setCustEdit(null); setToast(`${c.name} saved`); load(); }} />

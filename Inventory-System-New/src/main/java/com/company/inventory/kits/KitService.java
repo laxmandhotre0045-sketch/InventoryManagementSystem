@@ -69,7 +69,7 @@ public class KitService {
     public List<Map<String, Object>> groups() {
         long co = company();
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> g : jdbc.queryForList(
+        for (Map<String, Object> g : DbTime.list(jdbc, 
                 "SELECT id, name, description, attributes, created_at FROM item_groups WHERE company_id = ? ORDER BY name", co)) {
             out.add(group(co, g));
         }
@@ -78,7 +78,7 @@ public class KitService {
 
     public Map<String, Object> group(long id) {
         long co = company();
-        List<Map<String, Object>> g = jdbc.queryForList(
+        List<Map<String, Object>> g = DbTime.list(jdbc, 
                 "SELECT id, name, description, attributes, created_at FROM item_groups WHERE id = ? AND company_id = ?", id, co);
         if (g.isEmpty()) throw new ResourceNotFoundException("Item group not found");
         return group(co, g.get(0));
@@ -91,7 +91,7 @@ public class KitService {
         int units = 0;
         BigDecimal value = BigDecimal.ZERO;
         int low = 0;
-        for (Map<String, Object> c : jdbc.queryForList("SELECT id, item_code, component_name, quantity, minimum_quantity, unit, "
+        for (Map<String, Object> c : DbTime.list(jdbc, "SELECT id, item_code, component_name, quantity, minimum_quantity, unit, "
                 + "unit_price, variant_values FROM components WHERE company_id = ? AND group_id = ? AND status <> 'ARCHIVED' "
                 + "ORDER BY component_name", co, id)) {
             Map<String, Object> v = new LinkedHashMap<>();
@@ -219,7 +219,7 @@ public class KitService {
     public List<Map<String, Object>> kits() {
         long co = company();
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> k : jdbc.queryForList("SELECT k.id FROM kits k JOIN components c ON c.id = k.component_id "
+        for (Map<String, Object> k : DbTime.list(jdbc, "SELECT k.id FROM kits k JOIN components c ON c.id = k.component_id "
                 + "WHERE k.company_id = ? AND c.status <> 'ARCHIVED' ORDER BY c.component_name", co)) {
             out.add(kit(((Number) k.get("id")).longValue()));
         }
@@ -228,7 +228,7 @@ public class KitService {
 
     public Map<String, Object> kit(long id) {
         long co = company();
-        List<Map<String, Object>> k = jdbc.queryForList("SELECT k.id, k.note, k.component_id, c.component_name, c.item_code, "
+        List<Map<String, Object>> k = DbTime.list(jdbc, "SELECT k.id, k.note, k.component_id, c.component_name, c.item_code, "
                 + "c.quantity, c.unit, c.unit_price FROM kits k JOIN components c ON c.id = k.component_id "
                 + "WHERE k.id = ? AND k.company_id = ?", id, co);
         if (k.isEmpty()) throw new ResourceNotFoundException("Kit not found");
@@ -237,7 +237,7 @@ public class KitService {
         Integer buildable = null;
         String limitedBy = null;
         BigDecimal cost = BigDecimal.ZERO;
-        for (Map<String, Object> l : jdbc.queryForList("SELECT l.component_id, l.quantity, c.component_name, c.item_code, "
+        for (Map<String, Object> l : DbTime.list(jdbc, "SELECT l.component_id, l.quantity, c.component_name, c.item_code, "
                 + "c.unit, c.unit_price FROM kit_lines l JOIN components c ON c.id = l.component_id "
                 + "WHERE l.kit_id = ? AND l.company_id = ? ORDER BY c.component_name", id, co)) {
             long cid = ((Number) l.get("component_id")).longValue();
@@ -293,7 +293,7 @@ public class KitService {
         List<Long> ids = jdbc.queryForList("SELECT id FROM kits WHERE company_id = ? AND component_id = ?", Long.class, co, componentId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("kit", ids.isEmpty() ? null : kit(ids.get(0)));
-        out.put("usedIn", jdbc.queryForList("SELECT k.id AS kitId, c.component_name AS name, l.quantity FROM kit_lines l "
+        out.put("usedIn", DbTime.list(jdbc, "SELECT k.id AS kitId, c.component_name AS name, l.quantity FROM kit_lines l "
                 + "JOIN kits k ON k.id = l.kit_id JOIN components c ON c.id = k.component_id "
                 + "WHERE l.company_id = ? AND l.component_id = ? ORDER BY c.component_name", co, componentId));
         return out;

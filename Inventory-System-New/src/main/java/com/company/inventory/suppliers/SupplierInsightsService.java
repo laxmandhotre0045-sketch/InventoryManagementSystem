@@ -45,7 +45,7 @@ public class SupplierInsightsService {
     public List<Map<String, Object>> scorecards() {
         long co = company();
         List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> s : jdbc.queryForList("SELECT id, supplier_name, rating, city, payment_terms_days FROM suppliers "
+        for (Map<String, Object> s : DbTime.list(jdbc, "SELECT id, supplier_name, rating, city, payment_terms_days FROM suppliers "
                 + "WHERE company_id = ? ORDER BY supplier_name", co)) {
             long id = ((Number) s.get("id")).longValue();
             Map<String, Object> m = metrics(co, id, (String) s.get("supplier_name"));
@@ -62,7 +62,7 @@ public class SupplierInsightsService {
 
     public Map<String, Object> profile(long id) {
         long co = company();
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM suppliers WHERE id = ? AND company_id = ?", id, co);
+        List<Map<String, Object>> rows = DbTime.list(jdbc, "SELECT * FROM suppliers WHERE id = ? AND company_id = ?", id, co);
         if (rows.isEmpty()) throw new ResourceNotFoundException("Supplier not found");
         Map<String, Object> s = rows.get(0);
         String name = (String) s.get("supplier_name");
@@ -78,19 +78,19 @@ public class SupplierInsightsService {
         out.put("score", metrics(co, id, name));
         out.put("spend", spendByMonth(co, id, name));
         out.put("priceList", priceList(co, id, name));
-        out.put("orders", jdbc.queryForList("SELECT id, po_number AS poNumber, status, order_date AS orderDate, expected_date AS expectedDate, "
+        out.put("orders", DbTime.list(jdbc, "SELECT id, po_number AS poNumber, status, order_date AS orderDate, expected_date AS expectedDate, "
                 + "received_at AS receivedAt, total FROM purchase_orders WHERE company_id = ? AND supplier_id = ? "
                 + "ORDER BY created_at DESC LIMIT 12", co, id));
-        out.put("invoices", jdbc.queryForList("SELECT id, invoice_number AS invoiceNumber, purchase_date AS purchaseDate, total_amount AS total "
+        out.put("invoices", DbTime.list(jdbc, "SELECT id, invoice_number AS invoiceNumber, purchase_date AS purchaseDate, total_amount AS total "
                 + "FROM purchases WHERE company_id = ? AND (supplier_id = ? OR (supplier_id IS NULL AND supplier_name = ?)) "
                 + "ORDER BY purchase_date DESC, id DESC LIMIT 12", co, id, name));
-        out.put("returns", jdbc.queryForList("SELECT r.id, r.return_number AS returnNumber, r.status, r.reason, r.created_at AS createdAt, "
+        out.put("returns", DbTime.list(jdbc, "SELECT r.id, r.return_number AS returnNumber, r.status, r.reason, r.created_at AS createdAt, "
                 + "r.credit_amount AS credit, COALESCE(SUM(l.quantity), 0) AS quantity FROM stock_returns r "
                 + "LEFT JOIN stock_return_lines l ON l.stock_return_id = r.id WHERE r.company_id = ? AND r.kind = 'RETURN' "
                 + "AND (r.supplier_id = ? OR (r.supplier_id IS NULL AND r.supplier_name = ?)) GROUP BY r.id ORDER BY r.created_at DESC LIMIT 10",
                 co, id, name));
         out.put("contacts", contacts(co, id));
-        out.put("preferredFor", jdbc.queryForList("SELECT id, item_code AS itemCode, component_name AS name, quantity, minimum_quantity AS minimumQuantity "
+        out.put("preferredFor", DbTime.list(jdbc, "SELECT id, item_code AS itemCode, component_name AS name, quantity, minimum_quantity AS minimumQuantity "
                 + "FROM components WHERE company_id = ? AND preferred_supplier_id = ? AND status <> 'ARCHIVED' ORDER BY component_name", co, id));
         return out;
     }
@@ -153,7 +153,7 @@ public class SupplierInsightsService {
         int leadCount = 0;
         BigDecimal ordered = BigDecimal.ZERO;
         LocalDate today = LocalDate.now();
-        for (Map<String, Object> po : jdbc.queryForList("SELECT status, order_date, expected_date, sent_at, received_at, total "
+        for (Map<String, Object> po : DbTime.list(jdbc, "SELECT status, order_date, expected_date, sent_at, received_at, total "
                 + "FROM purchase_orders WHERE company_id = ? AND supplier_id = ? AND (order_date IS NULL OR order_date >= ?)", co, id, since)) {
             String st = (String) po.get("status");
             if ("CANCELLED".equals(st) || "DRAFT".equals(st)) continue;
@@ -307,7 +307,7 @@ public class SupplierInsightsService {
     }
 
     private List<Map<String, Object>> contacts(long co, long supplierId) {
-        return jdbc.queryForList("SELECT id, name, role, phone, email, is_primary AS isPrimary FROM supplier_contacts "
+        return DbTime.list(jdbc, "SELECT id, name, role, phone, email, is_primary AS isPrimary FROM supplier_contacts "
                 + "WHERE company_id = ? AND supplier_id = ? ORDER BY is_primary DESC, name", co, supplierId);
     }
 
