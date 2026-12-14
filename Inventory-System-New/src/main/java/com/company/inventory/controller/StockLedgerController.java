@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.company.inventory.dto.StockLedgerDtos.AdjustRequest;
-import com.company.inventory.dto.StockLedgerDtos.AdjustResult;
 import com.company.inventory.dto.StockLedgerDtos.MovementPage;
 import com.company.inventory.dto.StockLedgerDtos.ReasonOption;
 import com.company.inventory.dto.StockLedgerDtos.Summary;
@@ -35,9 +34,11 @@ import jakarta.validation.Valid;
 public class StockLedgerController {
 
     private final StockLedgerService ledger;
+    private final com.company.inventory.approvals.ApprovalService approvals;
 
-    public StockLedgerController(StockLedgerService ledger) {
+    public StockLedgerController(StockLedgerService ledger, com.company.inventory.approvals.ApprovalService approvals) {
         this.ledger = ledger;
+        this.approvals = approvals;
     }
 
     @Operation(summary = "Stock movements, newest first, with the balance after each")
@@ -70,8 +71,10 @@ public class StockLedgerController {
 
     @Operation(summary = "Adjust stock: a count, damage, loss, found items...")
     @PostMapping("/adjust")
-    public ResponseEntity<AdjustResult> adjust(@Valid @RequestBody AdjustRequest request) {
-        return ResponseEntity.ok(ledger.adjust(request));
+    public ResponseEntity<Object> adjust(@Valid @RequestBody AdjustRequest request,
+                                         org.springframework.security.core.Authentication auth) {
+        // Approval rules (F24) may hold a large adjustment until someone allowed says yes.
+        return ResponseEntity.ok(approvals.adjust(request, auth.getName()));
     }
 
     static LocalDateTime start(String value) {

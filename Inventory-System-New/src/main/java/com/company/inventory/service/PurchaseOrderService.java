@@ -61,6 +61,9 @@ public class PurchaseOrderService {
     private final InventoryTransactionRepository transactions;
     private final WarehouseService warehouses;
     private final JdbcTemplate jdbc;
+    /** Approval rules (F24); optional so plain unit tests can build the service. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.approvals.ApprovalEngine approvals;
 
     public PurchaseOrderService(PurchaseOrderRepository orders, ComponentRepository components,
                                 SupplierRepository suppliers, InventoryTransactionRepository transactions,
@@ -135,7 +138,9 @@ public class PurchaseOrderService {
                 .createdBy(currentUser()).build();
         apply(p, in);
         if (note != null && (p.getNotes() == null || p.getNotes().isBlank())) p.setNotes(note);
-        return orders.save(p);
+        PurchaseOrder saved = orders.save(p);
+        autoApprove(saved);
+        return saved;
     }
 
     @Transactional
@@ -143,7 +148,9 @@ public class PurchaseOrderService {
         PurchaseOrder p = find(id);
         requireStatus(p, "edited", PurchaseOrderStatus.DRAFT);
         apply(p, in);
-        return orders.save(p);
+        PurchaseOrder saved = orders.save(p);
+        autoApprove(saved);
+        return saved;
     }
 
     @Transactional
@@ -157,6 +164,10 @@ public class PurchaseOrderService {
     public PurchaseOrder approve(Long id) {
         PurchaseOrder p = find(id);
         requireStatus(p, "approved", PurchaseOrderStatus.DRAFT);
+        if (approvals != null) {
+            var v = approvals.evaluate("PURCHASE_ORDER", p.getTotal(), null, p.getCreatedBy());
+            if (!v.userMayDecide()) throw new IllegalArgumentException(v.why());
+        }
         p.setStatus(PurchaseOrderStatus.APPROVED);
         p.setApprovedBy(currentUser());
         p.setApprovedAt(LocalDateTime.now());
@@ -331,6 +342,19 @@ public class PurchaseOrderService {
         List<PurchaseOrder> out = new ArrayList<>();
         for (PoInput in : inputs) out.add(create(in, note));
         return out;
+    }
+
+    /** A draft whose total is within an "approve themselves" rule is approved straight away (F24). */
+    private void autoApprove(PurchaseOrder p) {
+        if (approvals == null || p.getStatus() != PurchaseOrderStatus.DRAFT) return;
+        var rule = approvals.autoApproves("PURCHASE_ORDER", p.getTotal());
+        if (rule == null) return;
+        if (approvals.evaluate("PURCHASE_ORDER", p.getTotal(), null, p.getCreatedBy()).needsApproval()) return;
+        p.setStatus(PurchaseOrderStatus.APPROVED);
+        String by = "Auto-approved: " + rule.name();
+        p.setApprovedBy(by.length() > 120 ? by.substring(0, 120) : by);
+        p.setApprovedAt(LocalDateTime.now());
+        orders.save(p);
     }
 
     private static String currentUser() {

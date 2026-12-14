@@ -204,6 +204,21 @@ public class StockLedgerService {
 
     // ---- adjustments ---------------------------------------------------------------------------
 
+    /** What an adjustment would change, without changing anything: {change, unit price} (F24). */
+    @Transactional(readOnly = true)
+    public Object[] preview(AdjustRequest request) {
+        ComponentItem c = componentRepository.findById(request.componentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Component not found with id: " + request.componentId()));
+        Warehouse location = warehouses.resolve(request.warehouseId());
+        int before = warehouses.available(location, c);
+        int after = "SET".equalsIgnoreCase(request.mode()) ? request.quantity() : before + request.quantity();
+        if (!StockReason.isManualAdjustment(StockReason.parse(request.reason())))
+            throw new IllegalArgumentException("Choose why the stock is being adjusted");
+        if (after < 0) throw new IllegalArgumentException("Only " + before + " in stock; the adjustment would make it negative");
+        if (after == before) throw new IllegalArgumentException("The quantity is already " + before + "; nothing to adjust");
+        return new Object[] {after - before, c.getUnitPrice() == null ? BigDecimal.ZERO : c.getUnitPrice(), c.getComponentName(), before, after};
+    }
+
     @Transactional
     public AdjustResult adjust(AdjustRequest request) {
         StockReason reason = StockReason.parse(request.reason());

@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
   BarChart3, Settings, Gem, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
   BookOpenCheck, ScrollText, MapPinned,
-  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck, Puzzle, Scale, ShoppingBag,
+  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck, Puzzle, Scale, ShoppingBag, Stamp,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -42,6 +42,7 @@ const PAGES = [
   { path: '/returns', title: 'Returns & Scrap', icon: Undo2, keywords: 'return rma supplier credit note replacement scrap write off damaged expired obsolete', perm: P.COMPONENTS_VIEW },
   { path: '/audit-log', title: 'Audit Log', icon: ScrollText, keywords: 'history who changed deleted activity trail', perm: P.AUDIT_VIEW },
   { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', perm: P.PROJECTS_VIEW },
+  { path: '/approvals', title: 'Approvals', icon: Stamp, keywords: 'approve approval approvals rules limit sign off inbox pending', perm: null },
   { path: '/sales-orders', title: 'Sales Orders', icon: ShoppingBag, keywords: 'sales order customer quote ship dispatch invoice sell so', perm: P.SALES_VIEW },
   { path: '/sales-orders?tab=customers', title: 'Customers', icon: ShoppingBag, keywords: 'customer client buyer', perm: P.SALES_VIEW },
   { path: '/kits', title: 'Variants & Kits', icon: Puzzle, keywords: 'kit kits bundle assembly build variant variants group size colour value matrix', perm: P.COMPONENTS_VIEW },

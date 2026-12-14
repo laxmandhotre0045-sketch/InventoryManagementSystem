@@ -84,7 +84,7 @@ public class ReservationService {
             if (r.atRisk()) shortCount++;
         }
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (Map<String, Object> m : jdbc.queryForList(
+        for (Map<String, Object> m : DbTime.list(jdbc, 
                 "SELECT status, COUNT(*) n FROM stock_reservations WHERE company_id = ? GROUP BY status", co)) {
             counts.put((String) m.get("status"), ((Number) m.get("n")).intValue());
         }
@@ -137,7 +137,7 @@ public class ReservationService {
     }
 
     public Map<String, Object> availability(long co, long componentId) {
-        List<Map<String, Object>> c = jdbc.queryForList(
+        List<Map<String, Object>> c = DbTime.list(jdbc, 
                 "SELECT quantity, unit FROM components WHERE id = ? AND company_id = ?", componentId, co);
         if (c.isEmpty()) throw new ResourceNotFoundException("Item not found");
         int onHand = num(c.get(0).get("quantity"));

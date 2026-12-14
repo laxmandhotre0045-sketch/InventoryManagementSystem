@@ -487,6 +487,8 @@ const StockLedgerPage = () => {
         locations={locations.filter((l) => l.active)}
         onDone={(res) => {
           setAdjustOpen(false);
+          // Approval rules (F24) may hold a large adjustment until someone approves it.
+          if (res?.pending) { setToast(`${res.message}. You'll see it in Approvals.`); return; }
           setToast(`Stock adjusted: ${res.before} → ${res.after}`);
           setComponents((list) => list.map((c) => (c.id === res.componentId ? { ...c, quantity: res.after } : c)));
           if (tab === 0) loadMovements(); else loadSummary();

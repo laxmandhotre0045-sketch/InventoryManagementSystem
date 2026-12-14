@@ -4,7 +4,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Date-times for hand-written JDBC. Hibernate stores LocalDateTime through java.sql.Timestamp, so the
@@ -37,5 +43,25 @@ public final class DbTime {
     public static LocalDateTime read(ResultSet rs, int column) throws SQLException {
         Timestamp t = rs.getTimestamp(column);
         return t == null ? null : t.toLocalDateTime();
+    }
+
+    /**
+     * {@code queryForList} hands DATETIME columns back as the stored (UTC) wall time. This runs
+     * the query and turns every LocalDateTime into the server's local time, like {@link #read}.
+     */
+    public static List<Map<String, Object>> list(JdbcTemplate jdbc, String sql, Object... args) {
+        List<Map<String, Object>> rows = jdbc.queryForList(sql, args(args));
+        for (Map<String, Object> row : rows) local(row);
+        return rows;
+    }
+
+    /** Converts the LocalDateTime values of one row from UTC to local time, in place. */
+    public static Map<String, Object> local(Map<String, Object> row) {
+        for (Map.Entry<String, Object> e : row.entrySet()) {
+            if (e.getValue() instanceof LocalDateTime t) {
+                e.setValue(t.atOffset(ZoneOffset.UTC).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime());
+            }
+        }
+        return row;
     }
 }

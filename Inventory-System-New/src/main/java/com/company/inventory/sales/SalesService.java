@@ -50,6 +50,8 @@ public class SalesService {
     private final JdbcTemplate jdbc;
     private final ReservationService reservations;
     private final InventoryTransactionService transactions;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.company.inventory.approvals.ApprovalEngine approvals;
     @PersistenceContext
     private EntityManager em;
 
@@ -63,7 +65,7 @@ public class SalesService {
 
     public List<Map<String, Object>> customers() {
         long co = company();
-        return jdbc.queryForList("SELECT c.id, c.code, c.name, c.contact_person AS contactPerson, c.phone, c.email, c.gstin, "
+        return DbTime.list(jdbc, "SELECT c.id, c.code, c.name, c.contact_person AS contactPerson, c.phone, c.email, c.gstin, "
                 + "c.billing_address AS billingAddress, c.shipping_address AS shippingAddress, c.city, c.state, "
                 + "c.payment_terms_days AS paymentTermsDays, c.notes, c.status, "
                 + "COUNT(o.id) AS orders, SUM(CASE WHEN o.status IN ('CONFIRMED','PARTIAL') THEN 1 ELSE 0 END) AS openOrders, "
@@ -128,11 +130,11 @@ public class SalesService {
         if ("OPEN".equals(s)) sql.append(" AND o.status IN ('CONFIRMED','PARTIAL')");
         else if (!"ALL".equals(s)) { sql.append(" AND o.status = ?"); args.add(s); }
         sql.append(" GROUP BY o.id ORDER BY o.status IN ('CONFIRMED','PARTIAL') DESC, o.due_date IS NULL, o.due_date, o.created_at DESC");
-        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        List<Map<String, Object>> rows = DbTime.list(jdbc, sql.toString(), args.toArray());
 
         // pipeline + KPIs
         Map<String, Map<String, Object>> pipeline = new LinkedHashMap<>();
-        for (String st : List.of("DRAFT", "CONFIRMED", "PARTIAL", "SHIPPED", "CLOSED", "CANCELLED")) {
+        for (String st : List.of("DRAFT", "PENDING", "CONFIRMED", "PARTIAL", "SHIPPED", "CLOSED", "CANCELLED")) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("count", 0);
             m.put("value", BigDecimal.ZERO);
@@ -184,7 +186,7 @@ public class SalesService {
         out.put("kpi", kpi);
         out.put("pipeline", pipeline);
         out.put("months", months);
-        out.put("topCustomers", jdbc.queryForList("SELECT c.id, c.name, COALESCE(SUM(o.total),0) AS value, COUNT(o.id) AS orders FROM sales_orders o "
+        out.put("topCustomers", DbTime.list(jdbc, "SELECT c.id, c.name, COALESCE(SUM(o.total),0) AS value, COUNT(o.id) AS orders FROM sales_orders o "
                 + "JOIN customers c ON c.id = o.customer_id WHERE o.company_id = ? AND o.status NOT IN ('DRAFT','CANCELLED') "
                 + "AND o.order_date >= ? GROUP BY c.id ORDER BY value DESC LIMIT 5", co, first.atDay(1)));
         out.put("orders", rows);
@@ -193,7 +195,7 @@ public class SalesService {
 
     public Map<String, Object> order(long id) {
         long co = company();
-        List<Map<String, Object>> o = jdbc.queryForList("SELECT o.*, c.name AS customer_name, c.code AS customer_code, c.gstin, c.phone, c.email, "
+        List<Map<String, Object>> o = DbTime.list(jdbc, "SELECT o.*, c.name AS customer_name, c.code AS customer_code, c.gstin, c.phone, c.email, "
                 + "c.shipping_address, c.billing_address, c.city FROM sales_orders o JOIN customers c ON c.id = o.customer_id "
                 + "WHERE o.id = ? AND o.company_id = ?", id, co);
         if (o.isEmpty()) throw new ResourceNotFoundException("Sales order not found");
@@ -205,7 +207,7 @@ public class SalesService {
             out.put(camel(k), r.get(k));
         }
         List<Map<String, Object>> lines = new ArrayList<>();
-        for (Map<String, Object> l : jdbc.queryForList("SELECT l.*, c.component_name, c.item_code, c.unit, c.quantity AS on_hand, "
+        for (Map<String, Object> l : DbTime.list(jdbc, "SELECT l.*, c.component_name, c.item_code, c.unit, c.quantity AS on_hand, "
                 + "r.quantity - r.fulfilled_qty AS reserved_left, r.status AS reservation_status, r.ref_no AS reservation_ref "
                 + "FROM sales_order_lines l JOIN components c ON c.id = l.component_id "
                 + "LEFT JOIN stock_reservations r ON r.id = l.reservation_id WHERE l.sales_order_id = ? AND l.company_id = ? "
@@ -236,7 +238,8 @@ public class SalesService {
             lines.add(m);
         }
         out.put("lines", lines);
-        out.put("shipments", jdbc.queryForList("SELECT id, ship_no AS shipNo, carrier, tracking, note, units, shipped_by AS shippedBy, "
+        out.put("approval", "PENDING".equals(r.get("status")) && approvals != null ? approvals.pendingFor("SALES_ORDER", id) : null);
+        out.put("shipments", DbTime.list(jdbc, "SELECT id, ship_no AS shipNo, carrier, tracking, note, units, shipped_by AS shippedBy, "
                 + "shipped_at AS shippedAt FROM sales_shipments WHERE sales_order_id = ? AND company_id = ? ORDER BY shipped_at DESC", id, co));
         return out;
     }
@@ -282,10 +285,35 @@ public class SalesService {
         jdbc.update("DELETE FROM sales_orders WHERE id = ? AND company_id = ?", id, co);
     }
 
-    /** Confirms the order and reserves as much of each line as is free. */
+    /**
+     * Confirms the order and reserves as much of each line as is free. When an approval rule
+     * fires and the user may not decide it alone, the order waits as PENDING instead (F24).
+     */
     @Transactional
     public Map<String, Object> confirm(long id, String by) {
         long co = company();
+        Map<String, Object> o = order(id);
+        if ("PENDING".equals(o.get("status"))) throw new IllegalArgumentException("This order is waiting for approval");
+        if (!"DRAFT".equals(o.get("status"))) throw new IllegalArgumentException("This order is already " + lower(o.get("status")));
+        if (approvals != null) {
+            BigDecimal maxDisc = ((List<?>) o.get("lines")).stream().map(x -> (BigDecimal) ((Map<?, ?>) x).get("discountPct"))
+                    .filter(java.util.Objects::nonNull).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+            var v = approvals.evaluate("SALES_ORDER", (BigDecimal) o.get("total"), maxDisc, (String) o.get("createdBy"));
+            if (v.needsApproval() && !v.userMayDecide()) {
+                approvals.request("SALES_ORDER", id, (String) o.get("soNumber"),
+                        "Confirm " + o.get("soNumber") + " for " + o.get("customerName"), (BigDecimal) o.get("total"), v, null, by);
+                jdbc.update("UPDATE sales_orders SET status = 'PENDING' WHERE id = ? AND company_id = ?", id, co);
+                return order(id);
+            }
+        }
+        return confirmApproved(id, by);
+    }
+
+    /** Confirms without checking rules — after an approver said yes, or when none apply. */
+    @Transactional
+    public Map<String, Object> confirmApproved(long id, String by) {
+        long co = company();
+        jdbc.update("UPDATE sales_orders SET status = 'DRAFT' WHERE id = ? AND company_id = ? AND status = 'PENDING'", id, co);
         Map<String, Object> o = order(id);
         if (!"DRAFT".equals(o.get("status"))) throw new IllegalArgumentException("This order is already " + lower(o.get("status")));
         String who = (String) o.get("customerName");
@@ -350,12 +378,23 @@ public class SalesService {
         return order(id);
     }
 
+    /** An approver said no: back to draft. */
+    @Transactional
+    public void rejectApproval(long id) {
+        jdbc.update("UPDATE sales_orders SET status = 'DRAFT' WHERE id = ? AND company_id = ? AND status = 'PENDING'", id, company());
+    }
+
     /** Ends the order: unshipped → CANCELLED, part-shipped → CLOSED. Releases what is still reserved. */
     @Transactional
     public Map<String, Object> cancel(long id, String by) {
         long co = company();
         Map<String, Object> o = order(id);
         String st = (String) o.get("status");
+        if ("PENDING".equals(st)) {
+            jdbc.update("UPDATE approval_requests SET status = 'WITHDRAWN', decided_by = ?, decided_at = ? WHERE company_id = ? "
+                    + "AND doc_type = 'SALES_ORDER' AND doc_id = ? AND status = 'PENDING'", DbTime.args(by, LocalDateTime.now(), co, id));
+            st = "DRAFT";
+        }
         if (!"DRAFT".equals(st) && !OPEN.contains(st)) throw new IllegalArgumentException("This order is already " + lower(st));
         for (Long resId : jdbc.queryForList("SELECT l.reservation_id FROM sales_order_lines l JOIN stock_reservations r ON r.id = l.reservation_id "
                 + "WHERE l.sales_order_id = ? AND r.status = 'ACTIVE'", Long.class, id)) {
