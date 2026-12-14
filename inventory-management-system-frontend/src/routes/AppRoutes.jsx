@@ -21,6 +21,7 @@ const ProjectWorkspacePage = lazy(() => import('../pages/ProjectWorkspacePage'))
 const UsedComponentsPage = lazy(() => import('../pages/UsedComponentsPage'));
 const PurchasesPage = lazy(() => import('../pages/PurchasesPage'));
 const SuppliersPage = lazy(() => import('../pages/SuppliersPage'));
+const SupplierProfilePage = lazy(() => import('../pages/SupplierProfilePage'));
 const ReportsPage = lazy(() => import('../pages/ReportsPage'));
 const InventoryReportPage = lazy(() => import('../pages/InventoryReportPage'));
 const SettingsPage = lazy(() => import('../pages/SettingsPage'));
@@ -254,6 +255,10 @@ const AppRoutes = () => {
         <Route
           path="suppliers"
           element={<RoleRoute perm={P.SUPPLIERS_VIEW}><Suspense fallback={<PageFallback />}><SuppliersPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="suppliers/:id"
+          element={<RoleRoute perm={P.SUPPLIERS_VIEW}><Suspense fallback={<PageFallback />}><SupplierProfilePage /></Suspense></RoleRoute>}
         />
         <Route
           path="reports"

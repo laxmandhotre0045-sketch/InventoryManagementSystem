@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box, Grid, Snackbar, Alert, Avatar, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { Store, Users, DollarSign, ShoppingCart, Plus, Pencil, Archive, Phone, Mail, UserPlus } from 'lucide-react';
 import { getPurchases } from '../api/purchaseApi';
-import { getSuppliers, createSupplier, updateSupplier, archiveSupplier } from '../api/supplierApi';
+import { getSuppliers, createSupplier, updateSupplier, archiveSupplier, getSupplierScorecards } from '../api/supplierApi';
+import { gradeColor } from '../utils/supplierScore';
 import DataTable from '../components/common/DataTable';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import { PageHeader, MetricCard } from '../components/ui';
@@ -31,6 +33,8 @@ const SuppliersPage = () => {
   const canEdit = can(P.SUPPLIERS_EDIT);
   const { fields: customFields } = useCustomFields('SUPPLIER');
   const listFields = customFields.filter((f) => f.showInList);
+  const navigate = useNavigate();
+  const [scores, setScores] = useState({});
   const [suppliers, setSuppliers] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -56,6 +60,10 @@ const SuppliersPage = () => {
     }
   }, [setSnack]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    getSupplierScorecards().then((list) => setScores(Object.fromEntries((list || []).map((s) => [s.id, s])))).catch(() => setScores({}));
+  }, [suppliers]);
 
   const rows = useMemo(() => {
     const spend = new Map();
@@ -116,7 +124,8 @@ const SuppliersPage = () => {
             {row.name.charAt(0).toUpperCase()}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
-            <Box sx={{ fontWeight: 600 }}>{row.name}</Box>
+            <Box sx={{ fontWeight: 600, cursor: row.id ? 'pointer' : 'default', '&:hover': row.id ? { color: colors.primary, textDecoration: 'underline' } : {} }}
+              onClick={() => row.id && navigate(`/suppliers/${row.id}`)}>{row.name}</Box>
             {row.unlisted
               ? <Chip size="small" label="Only on purchases" sx={{ height: 18, fontSize: '0.65rem', fontWeight: 700, bgcolor: fade(colors.warning, 0.12), color: colors.warning }} />
               : row.supplierCode && <Box sx={{ fontSize: '0.72rem', color: colors.textMuted }}>{row.supplierCode}</Box>}
@@ -146,6 +155,22 @@ const SuppliersPage = () => {
       exportValue: (row) => formatCustomValue(f, row.customFields?.[f.key]),
       render: (row) => <CustomFieldValue field={f} value={row.customFields?.[f.key]} />,
     })),
+    {
+      field: 'score', headerName: 'Score', exportValue: (row) => scores[row.id]?.score ?? '',
+      render: (row) => {
+        const s = scores[row.id];
+        if (!s || s.score == null) return <Box component="span" sx={{ color: colors.textMuted, fontSize: '0.75rem' }}>No orders yet</Box>;
+        const c = gradeColor(s.grade);
+        return (
+          <Tooltip title={`On time ${s.onTimePct ?? '—'}% · filled ${s.fillRatePct ?? '—'}% · quality ${s.qualityPct ?? '—'}%`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }} onClick={() => navigate(`/suppliers/${row.id}`)}>
+              <Box sx={{ width: 26, height: 26, borderRadius: 1.5, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: '0.8rem', bgcolor: fade(c, 0.14), color: c }}>{s.grade}</Box>
+              <Box sx={{ fontSize: '0.75rem' }}><b>{s.score}</b><Box component="span" sx={{ color: colors.textMuted }}> · {s.onTimePct ?? '—'}% on time</Box></Box>
+            </Box>
+          </Tooltip>
+        );
+      },
+    },
     { field: 'orders', headerName: 'Orders', align: 'right' },
     { field: 'totalSpend', headerName: 'Total Spend', align: 'right', exportValue: (row) => row.totalSpend, render: (row) => <Box component="span" sx={{ fontWeight: 600 }}>{currency(row.totalSpend)}</Box> },
     { field: 'lastDate', headerName: 'Last Order', render: (row) => (row.lastDate ? formatDate(row.lastDate) : <Box component="span" sx={{ color: colors.textMuted }}>—</Box>) },
