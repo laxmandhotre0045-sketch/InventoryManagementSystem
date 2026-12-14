@@ -46,6 +46,7 @@ const ReorderPlannerPage = lazy(() => import('../pages/ReorderPlannerPage'));
 const BatchesPage = lazy(() => import('../pages/BatchesPage'));
 const ReservationsPage = lazy(() => import('../pages/ReservationsPage'));
 const KitsPage = lazy(() => import('../pages/KitsPage'));
+const ValuationPage = lazy(() => import('../pages/ValuationPage'));
 const FaultsPage = lazy(() => import('../pages/FaultsPage'));
 
 // Module selection (post-login landing).
@@ -229,6 +230,10 @@ const AppRoutes = () => {
         <Route
           path="kits"
           element={<RoleRoute perm={P.COMPONENTS_VIEW}><Suspense fallback={<PageFallback />}><KitsPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="valuation"
+          element={<RoleRoute perm={P.REPORTS_VIEW}><Suspense fallback={<PageFallback />}><ValuationPage /></Suspense></RoleRoute>}
         />
         <Route
           path="reorder"

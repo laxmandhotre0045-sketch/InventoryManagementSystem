@@ -187,6 +187,9 @@ public class SecurityConfig {
 
                         // ---- Reports ------------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/reports/**").hasAuthority(perm(Permission.REPORTS_VIEW))
+                        // ---- Stock valuation (F19) ---------------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/valuation", api + "/valuation/**").hasAuthority(perm(Permission.REPORTS_VIEW))
+                        .requestMatchers(api + "/valuation/**").denyAll()
 
                         // ---- Purchases & suppliers ----------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/purchases/**").hasAuthority(perm(Permission.PURCHASES_VIEW))

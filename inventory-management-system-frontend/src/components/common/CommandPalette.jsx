@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
   BarChart3, Settings, Gem, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
   BookOpenCheck, ScrollText, MapPinned,
-  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck, Puzzle,
+  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck, Puzzle, Scale,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -49,6 +49,7 @@ const PAGES = [
   { path: '/purchase-orders', title: 'Purchase Orders', icon: ClipboardList, keywords: 'po order supplier approve receive goods', perm: P.PURCHASES_VIEW },
   { path: '/purchases', title: 'Purchases', icon: ShoppingCart, keywords: 'invoices orders buy', perm: P.PURCHASES_VIEW },
   { path: '/suppliers', title: 'Suppliers', icon: Store, keywords: 'vendors distributors', perm: P.SUPPLIERS_VIEW },
+  { path: '/valuation', title: 'Stock Valuation', icon: Scale, keywords: 'valuation value fifo average weighted cogs cost of goods turnover ageing aging worth', perm: P.REPORTS_VIEW },
   { path: '/reports', title: 'Reports', icon: BarChart3, keywords: 'analytics charts export', perm: P.REPORTS_VIEW },
   { path: '/import-export', title: 'Import / Export', icon: FileSpreadsheet, keywords: 'excel csv xlsx upload import export template migrate tally zoho bulk opening stock', perm: P.COMPONENTS_VIEW },
   { path: '/notifications', title: 'Notifications', icon: Bell, keywords: 'alerts inbox', perm: null },
