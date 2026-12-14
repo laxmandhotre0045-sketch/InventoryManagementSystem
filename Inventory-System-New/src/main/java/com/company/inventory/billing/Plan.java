@@ -13,7 +13,7 @@ import com.company.inventory.modules.AppModule;
  */
 public enum Plan {
     FREE("Free", 0, 2, 200, 1, 10, 3,
-            EnumSet.of(AppModule.STORAGE_3D, AppModule.PURCHASE_ORDERS, AppModule.FAULTS, AppModule.LIBRARY, AppModule.BATCHES)),
+            EnumSet.of(AppModule.STORAGE_3D, AppModule.PURCHASE_ORDERS, AppModule.FAULTS, AppModule.LIBRARY, AppModule.BATCHES, AppModule.KITS)),
     STARTER("Starter", 999, 5, 2_000, 3, 100, 10,
             EnumSet.of(AppModule.STORAGE_3D, AppModule.LIBRARY)),
     GROWTH("Growth", 2_499, 20, 20_000, 10, 1_000, 30,

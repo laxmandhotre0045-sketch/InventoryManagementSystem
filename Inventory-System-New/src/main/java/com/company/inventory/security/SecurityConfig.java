@@ -101,6 +101,12 @@ public class SecurityConfig {
                         // ---- Batches, serials & expiry (F13) ------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/lots", api + "/lots/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/lots/**").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        // ---- Variants & kits (F18): reading is for anyone who sees items; groups are
+                        // item edits, building kits moves stock --------------------------------------
+                        .requestMatchers(HttpMethod.GET, api + "/item-groups", api + "/item-groups/**", api + "/kits", api + "/kits/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
+                        .requestMatchers(api + "/item-groups", api + "/item-groups/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
+                        .requestMatchers(api + "/kits/*/build", api + "/kits/*/break").hasAuthority(perm(Permission.STOCK_ADJUST))
+                        .requestMatchers(api + "/kits", api + "/kits/**").hasAuthority(perm(Permission.COMPONENTS_EDIT))
                         // ---- Reservations (F14) ----------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.STOCK_ADJUST))

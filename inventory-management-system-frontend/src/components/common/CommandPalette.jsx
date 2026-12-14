@@ -6,7 +6,7 @@ import {
   LayoutDashboard, Cpu, LayoutGrid, Warehouse, Boxes, FolderKanban, ShoppingCart, Store,
   BarChart3, Settings, Gem, Bell, FileSpreadsheet, Keyboard, ArrowLeftRight, ArrowRight, MapPin, ShieldCheck,
   BookOpenCheck, ScrollText, MapPinned,
-  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck,
+  ClipboardList, Sparkles, ShieldAlert, ClipboardCheck, Undo2, CalendarClock, BookmarkCheck, Puzzle,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { P, SETTINGS_ACCESS } from '../../auth/permissions';
@@ -42,6 +42,7 @@ const PAGES = [
   { path: '/returns', title: 'Returns & Scrap', icon: Undo2, keywords: 'return rma supplier credit note replacement scrap write off damaged expired obsolete', perm: P.COMPONENTS_VIEW },
   { path: '/audit-log', title: 'Audit Log', icon: ScrollText, keywords: 'history who changed deleted activity trail', perm: P.AUDIT_VIEW },
   { path: '/projects', title: 'Projects', icon: FolderKanban, keywords: 'project folders builds', perm: P.PROJECTS_VIEW },
+  { path: '/kits', title: 'Variants & Kits', icon: Puzzle, keywords: 'kit kits bundle assembly build variant variants group size colour value matrix', perm: P.COMPONENTS_VIEW },
   { path: '/reservations', title: 'Reservations', icon: BookmarkCheck, keywords: 'reserve reservation hold set aside customer order committed allocate', perm: P.COMPONENTS_VIEW },
   { path: '/batches', title: 'Batches & Expiry', icon: CalendarClock, keywords: 'batch lot serial expiry expired fefo shelf life recall', perm: P.COMPONENTS_VIEW },
   { path: '/reorder', title: 'Reorder Planner', icon: Sparkles, keywords: 'reorder low stock forecast run out min max what to buy', perm: P.COMPONENTS_VIEW },
