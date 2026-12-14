@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,6 +51,8 @@ public class ReservationService {
     private final JdbcTemplate jdbc;
     private final ProjectStockService projects;
     private final InventoryTransactionService transactions;
+    @PersistenceContext
+    private EntityManager em;
 
     public ReservationService(JdbcTemplate jdbc, ProjectStockService projects, InventoryTransactionService transactions) {
         this.jdbc = jdbc;
@@ -242,6 +246,7 @@ public class ReservationService {
         out.setRemarks("Reservation " + r.refNo() + " for " + r.reservedFor()
                 + (r.reference() != null ? " (" + r.reference() + ")" : ""));
         transactions.stockOut(out, by);
+        em.flush(); // so the JDBC read below sees the new on-hand figure
         boolean done = r.fulfilledQty() + qty >= r.quantity();
         jdbc.update("UPDATE stock_reservations SET fulfilled_qty = fulfilled_qty + ?, status = ?, closed_by = ?, closed_at = ? "
                 + "WHERE id = ? AND company_id = ?",

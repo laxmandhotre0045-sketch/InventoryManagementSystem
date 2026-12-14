@@ -28,6 +28,10 @@ public enum StockReason {
     RETURN_REJECTED("Return rejected, back in stock", false),
     /** Delivered against a stock reservation (F14). */
     RESERVATION("Delivered against a reservation", false),
+    /** Parts used to build a kit, and the kits it made (F18). */
+    KIT_BUILD("Kit assembled", false),
+    /** A kit broken back into its parts (F18). */
+    KIT_BREAK("Kit broken down", false),
     MANUAL_IN("Stock in", false),
     MANUAL_OUT("Stock out", false),
     TRANSFER_IN("Transfer in", false),
@@ -78,6 +82,8 @@ public enum StockReason {
         if (r.startsWith("Used [")) return USED;
         if (r.startsWith("Replacement for FLT-")) return REPLACEMENT;
         if (r.startsWith("Reservation RSV-")) return RESERVATION;
+        if (r.startsWith("Kit build KB-")) return KIT_BUILD;
+        if (r.startsWith("Kit breakdown KB-")) return KIT_BREAK;
         return type == TransactionType.STOCK_IN ? MANUAL_IN : MANUAL_OUT;
     }
 

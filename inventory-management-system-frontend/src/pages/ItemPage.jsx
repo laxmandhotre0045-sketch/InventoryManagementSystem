@@ -11,11 +11,12 @@ import {
 import {
   ArrowLeft, CircuitBoard, Pencil, Printer, Box as BoxIcon, MapPin, TrendingDown, TrendingUp, Timer, Wallet, Truck,
   ClipboardCheck, Barcode, ArrowDownLeft, ArrowUpRight, FolderOpen, ShieldAlert, Undo2, Flame, PackageCheck, History,
-  ListChecks, ShoppingCart, Layers3, BookmarkCheck,
+  ListChecks, ShoppingCart, Layers3, BookmarkCheck, Blocks,
 } from 'lucide-react';
 import LotsPanel from '../components/lots/LotsPanel';
 import ReserveDialog from '../components/reservations/ReserveDialog';
 import { getItemReservations } from '../api/reservationApi';
+import { getItemKit } from '../api/kitApi';
 import { useCompanyPrefs } from '../context/CompanyPrefsContext';
 import { getComponentById } from '../api/componentApi';
 import CustomFieldValue from '../components/customFields/CustomFieldValue';
@@ -112,6 +113,8 @@ const ItemPage = () => {
   const reserveOn = moduleOn('RESERVATIONS');
   const [avail, setAvail] = useState(null);
   const [reserving, setReserving] = useState(false);
+  const kitsOn = moduleOn('KITS');
+  const [kitInfo, setKitInfo] = useState(null);
   const notify = useCallback((message, severity = 'success') => setSnack({ message, severity }), []);
 
   const load = useCallback(() => {
@@ -122,7 +125,8 @@ const ItemPage = () => {
     if (canLedger) getMovements({ componentId: id, page: 0, size: 40 }).then((r) => setMoves(r.items || [])).catch(() => setMoves([]));
     else setMoves([]);
     if (reserveOn) getItemReservations(id).then(setAvail).catch(() => setAvail(null));
-  }, [id, canLedger, reserveOn]);
+    if (kitsOn) getItemKit(id).then(setKitInfo).catch(() => setKitInfo(null));
+  }, [id, canLedger, reserveOn, kitsOn]);
   useEffect(() => { load(); }, [load]);
 
   const chart = useMemo(() => (ins?.daily || []).map((d) => ({ ...d, label: day(d.date), out: -d.out })), [ins]);
@@ -164,6 +168,14 @@ const ItemPage = () => {
               <Typography sx={{ fontSize: '0.8125rem', fontWeight: 700, color: colors.primary }}>{item.itemCode}</Typography>
               <StatusBadge status={item.status} />
               {item.barcode && <Chip size="small" icon={<Barcode size={13} />} label={item.barcode} variant="outlined" />}
+              {kitInfo?.kit && (
+                <Chip size="small" icon={<Blocks size={13} />} onClick={() => navigate('/kits')} label={`Kit of ${kitInfo.kit.lines.length} parts · ${kitInfo.kit.buildable} can be built`}
+                  sx={{ bgcolor: fade('#2E8FA3', 0.12), color: '#2E8FA3', fontWeight: 600, '& svg': { color: 'inherit' } }} />
+              )}
+              {kitInfo?.usedIn?.length > 0 && (
+                <Chip size="small" icon={<Blocks size={13} />} onClick={() => navigate('/kits')} label={`Part of ${kitInfo.usedIn.map((k) => k.name).join(', ')}`}
+                  sx={{ maxWidth: 320, bgcolor: fade('#2E8FA3', 0.08), color: '#2E8FA3', '& svg': { color: 'inherit' } }} />
+              )}
             </Box>
             <Typography sx={{ fontSize: '1.625rem', fontWeight: 750, letterSpacing: '-0.01em', lineHeight: 1.2, mt: 0.25 }}>{item.componentName}</Typography>
             <Typography sx={{ fontSize: '0.875rem', color: colors.textSecondary, mt: 0.25 }}>
