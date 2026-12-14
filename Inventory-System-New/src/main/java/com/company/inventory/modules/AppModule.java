@@ -20,6 +20,7 @@ public enum AppModule {
     BATCHES("Batches & expiry", List.of("/lots"), List.of()),
     RESERVATIONS("Reservations", List.of("/reservations"), List.of()),
     KITS("Variants & kits", List.of("/item-groups", "/kits"), List.of()),
+    SALES("Sales orders", List.of("/customers", "/sales-orders"), List.of()),
     RETURNS("Returns & scrap", List.of(), List.of("/stock-returns")),
     FAULTS("Faults & replacements", List.of("/faults"), List.of()),
     PROJECTS("Projects", List.of("/projects", "/project-usage", "/used-components", "/bom"), List.of()),

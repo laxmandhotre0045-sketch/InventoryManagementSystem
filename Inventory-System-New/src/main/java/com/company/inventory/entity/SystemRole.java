@@ -15,7 +15,7 @@ public enum SystemRole {
             EnumSet.complementOf(EnumSet.of(USERS_MANAGE))),
     STORE_KEEPER("Store Keeper", "Runs the stores: components, stock in/out, racks and equipment.", false,
             EnumSet.of(COMPONENTS_VIEW, COMPONENTS_EDIT, STOCK_ADJUST, EQUIPMENT_VIEW, EQUIPMENT_EDIT,
-                    STORAGE_VIEW, STORAGE_EDIT, PROJECTS_VIEW, SUPPLIERS_VIEW, REPORTS_VIEW)),
+                    STORAGE_VIEW, STORAGE_EDIT, PROJECTS_VIEW, SUPPLIERS_VIEW, REPORTS_VIEW, SALES_VIEW)),
     PURCHASER("Purchaser", "Buys parts: purchases, invoices and suppliers.", false,
             EnumSet.of(COMPONENTS_VIEW, STORAGE_VIEW, PROJECTS_VIEW, PURCHASES_VIEW, PURCHASES_EDIT,
                     SUPPLIERS_VIEW, SUPPLIERS_EDIT, REPORTS_VIEW)),

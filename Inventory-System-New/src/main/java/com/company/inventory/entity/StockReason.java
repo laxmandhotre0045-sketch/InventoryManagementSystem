@@ -32,6 +32,8 @@ public enum StockReason {
     KIT_BUILD("Kit assembled", false),
     /** A kit broken back into its parts (F18). */
     KIT_BREAK("Kit broken down", false),
+    /** Shipped to a customer on a sales order (F23). */
+    SALE("Sold / shipped to customer", false),
     MANUAL_IN("Stock in", false),
     MANUAL_OUT("Stock out", false),
     TRANSFER_IN("Transfer in", false),
@@ -82,6 +84,7 @@ public enum StockReason {
         if (r.startsWith("Used [")) return USED;
         if (r.startsWith("Replacement for FLT-")) return REPLACEMENT;
         if (r.startsWith("Reservation RSV-")) return RESERVATION;
+        if (r.startsWith("Sales order SO-")) return SALE;
         if (r.startsWith("Kit build KB-")) return KIT_BUILD;
         if (r.startsWith("Kit breakdown KB-")) return KIT_BREAK;
         return type == TransactionType.STOCK_IN ? MANUAL_IN : MANUAL_OUT;
