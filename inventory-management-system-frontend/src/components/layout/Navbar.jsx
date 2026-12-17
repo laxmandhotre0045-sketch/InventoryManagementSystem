@@ -4,7 +4,7 @@ import {
   MenuItem, Divider, ListItemIcon, Tooltip, useTheme, useMediaQuery,
 } from '@mui/material';
 import {
-  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, Building2, ShieldCheck, ScanLine, Moon, Sun, Gem,
+  Menu as MenuIcon, PanelLeftClose, PanelLeft, LogOut, LayoutGrid, Settings, CalendarDays, FileSpreadsheet, Search, Keyboard, ShieldCheck, ScanLine, Moon, Sun, Gem,
 } from 'lucide-react';
 import { useColorMode } from '../../theme/ColorModeContext';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -23,22 +23,8 @@ import { modKeyLabel } from '../../hooks/useHotkeys';
 import { colors, layout } from '../../theme/tokens';
 import { formatDate, companyNow } from '../../utils/dates';
 import { useCompanyPrefs } from '../../context/CompanyPrefsContext';
+import { titleForPath } from '../../config/navigation';
 
-const ROUTE_TITLES = {
-  '/dashboard': 'Dashboard',
-  '/equipment': 'Equipment',
-  '/components': 'Components',
-  '/component-categories': 'Categories',
-  '/storage-3d': 'Storage 3D',
-  '/inventory': 'Inventory',
-  '/projects': 'Projects',
-  '/purchases': 'Purchases',
-  '/suppliers': 'Suppliers',
-  '/reports': 'Reports',
-  '/notifications': 'Notifications',
-  '/settings': 'Settings',
-  '/billing': 'Plan & Billing',
-};
 
 const Navbar = ({
   onMenuClick, onToggleCollapse, collapsed, sidebarWidth,
@@ -100,8 +86,7 @@ const Navbar = ({
     </Tooltip>
   );
 
-  const pageKey = Object.keys(ROUTE_TITLES).find((k) => location.pathname.startsWith(k));
-  const pageTitle = ROUTE_TITLES[pageKey] || 'Overview';
+  const pageTitle = titleForPath(location.pathname);
   const initial = (email || 'U').charAt(0).toUpperCase();
   const todayLabel = formatDate(companyNow());
 
@@ -137,25 +122,9 @@ const Navbar = ({
         </IconButton>
 
         {/* Page title */}
-        <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600, letterSpacing: '-0.008em', minWidth: 0 }} noWrap>
+        <Typography sx={{ fontSize: '1rem', fontWeight: 750, letterSpacing: '-0.015em', minWidth: 0 }} noWrap>
           {pageTitle}
         </Typography>
-
-        {/* Company (tenant) badge — every screen shows only this company's data */}
-        {companyName && (
-          <Tooltip title={`You are working in ${companyName}`}>
-            <Box
-              sx={{
-                display: { xs: 'none', sm: 'inline-flex' }, alignItems: 'center', gap: 0.75, ml: 0.5,
-                px: 1.1, py: 0.4, borderRadius: '999px', maxWidth: 260,
-                bgcolor: colors.primarySoft, color: colors.primary, border: '1px solid rgba(34,73,127,0.14)',
-              }}
-            >
-              <Building2 size={14} style={{ flexShrink: 0 }} />
-              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600 }} noWrap>{companyName}</Typography>
-            </Box>
-          </Tooltip>
-        )}
 
         {/* Trial countdown / plan nudge (F7) — owners only */}
         {can(P.SETTINGS_MANAGE) && billing && (billing.status === 'TRIAL' || billing.status === 'PAST_DUE' || billing.plan === 'FREE') && (
@@ -187,9 +156,9 @@ const Navbar = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={submitSearch}
-            placeholder="Search components…"
-            width={300}
-            sx={{ bgcolor: colors.canvas }}
+            placeholder="Search parts, or press Ctrl K for anything…"
+            width={380}
+            sx={{ bgcolor: colors.canvas, borderRadius: '999px', '& fieldset': { borderRadius: '999px' } }}
             inputProps={{ 'aria-label': 'Search components' }}
             endAdornment={<>{paletteHint}{bomButton}</>}
           />
@@ -247,20 +216,13 @@ const Navbar = ({
         >
           <Avatar
             sx={{
-              width: 30, height: 30, fontSize: '0.75rem', fontWeight: 600,
-              bgcolor: colors.primary,
+              width: 32, height: 32, fontSize: '0.78rem', fontWeight: 700,
+              background: 'linear-gradient(135deg, #2454C5, #22C1A6)', boxShadow: '0 0 0 2px #fff, 0 0 0 3.5px rgba(36,84,197,0.25)',
             }}
           >
             {initial}
           </Avatar>
-          <Box sx={{ display: { xs: 'none', sm: 'block' }, textAlign: 'left', minWidth: 0 }}>
-            <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1.25 }} noWrap>
-              {email?.split('@')[0] || 'User'}
-            </Typography>
-            <Typography sx={{ fontSize: '0.6875rem', color: colors.textMuted, lineHeight: 1.25 }}>
-              {roleName || roleLabel(role)}
-            </Typography>
-          </Box>
+
         </Box>
 
         <Menu

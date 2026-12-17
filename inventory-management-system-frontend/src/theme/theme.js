@@ -9,12 +9,12 @@ export const buildTheme = (mode = 'light') => {
   return createTheme({
   palette: {
     mode,
-    primary: { main: raw.primary, light: dark ? '#8AB0EA' : '#4A6DA3', dark: raw.primaryHover, contrastText: '#FFFFFF' },
-    secondary: { main: raw.success, light: '#5AA588', dark: '#2E7357', contrastText: '#FFFFFF' },
-    error: { main: raw.danger, light: '#D47A72', dark: '#A5423B' },
-    warning: { main: raw.warning, light: '#D3A05B', dark: '#A06E2B' },
-    info: { main: raw.info, light: '#4A6DA3', dark: raw.primaryHover },
-    success: { main: raw.success, light: '#5AA588', dark: '#2E7357', contrastText: '#FFFFFF' },
+    primary: { main: raw.primary, light: dark ? '#8EAEFF' : '#5079D9', dark: raw.primaryHover, contrastText: '#FFFFFF' },
+    secondary: { main: raw.success, light: '#3DB38A', dark: '#0B7553', contrastText: '#FFFFFF' },
+    error: { main: raw.danger, light: '#E76A6A', dark: '#B42D2D' },
+    warning: { main: raw.warning, light: '#E89B3A', dark: '#A86207' },
+    info: { main: raw.info, light: '#5079D9', dark: raw.primaryHover },
+    success: { main: raw.success, light: '#3DB38A', dark: '#0B7553', contrastText: '#FFFFFF' },
     background: { default: raw.canvas, paper: raw.paper },
     text: { primary: raw.textPrimary, secondary: raw.textSecondary, disabled: raw.textMuted },
     divider: raw.border,
@@ -39,13 +39,13 @@ export const buildTheme = (mode = 'light') => {
   typography: {
     fontFamily: '"Inter", "Manrope", "Poppins", "Roboto", "Helvetica", "Arial", sans-serif',
     // Dashboard greeting / hero (28px)
-    h1: { fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.25, letterSpacing: '-0.021em' },
+    h1: { fontWeight: 800, fontSize: '1.875rem', lineHeight: 1.25, letterSpacing: '-0.021em' },
     // Page title (22px)
-    h2: { fontWeight: 650, fontSize: '1.375rem', lineHeight: 1.3, letterSpacing: '-0.018em' },
+    h2: { fontWeight: 750, fontSize: '1.5rem', lineHeight: 1.25, letterSpacing: '-0.025em' },
     // Section title (18px)
-    h3: { fontWeight: 600, fontSize: '1.125rem', lineHeight: 1.35, letterSpacing: '-0.012em' },
+    h3: { fontWeight: 700, fontSize: '1.125rem', lineHeight: 1.35, letterSpacing: '-0.012em' },
     // Panel / chart-card title (16px)
-    h4: { fontWeight: 600, fontSize: '1rem', lineHeight: 1.4, letterSpacing: '-0.008em' },
+    h4: { fontWeight: 700, fontSize: '1rem', lineHeight: 1.4, letterSpacing: '-0.008em' },
     // Dialog title (15px)
     h5: { fontWeight: 600, fontSize: '0.9375rem', lineHeight: 1.45 },
     // Card title (14px)
@@ -55,7 +55,7 @@ export const buildTheme = (mode = 'light') => {
     // Body (14px / 13px)
     body1: { fontSize: '0.875rem', lineHeight: 1.55 },
     body2: { fontSize: '0.8125rem', lineHeight: 1.5 },
-    button: { textTransform: 'none', fontWeight: 550, fontSize: '0.875rem', letterSpacing: 0 },
+    button: { textTransform: 'none', fontWeight: 600, fontSize: '0.875rem', letterSpacing: 0 },
     caption: { fontSize: '0.75rem', lineHeight: 1.45, color: colors.textMuted },
     overline: { fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' },
   },
@@ -97,7 +97,7 @@ export const buildTheme = (mode = 'light') => {
       styleOverrides: {
         root: {
           textTransform: 'none',
-          fontWeight: 550,
+          fontWeight: 600,
           fontSize: '0.875rem',
           lineHeight: 1.5,
           borderRadius: radii.button,
@@ -108,8 +108,16 @@ export const buildTheme = (mode = 'light') => {
           '&:active': { transform: 'translateY(0)' },
         },
         containedPrimary: {
-          '&:hover': { backgroundColor: colors.primaryHover, boxShadow: '0 4px 12px rgba(34,73,127,0.20)', transform: 'translateY(-1px)' },
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 60%)',
+          boxShadow: '0 1px 2px rgba(15,23,42,0.18), inset 0 -1px 0 rgba(0,0,0,0.12)',
+          '&:hover': { backgroundColor: colors.primaryHover, boxShadow: '0 8px 18px -6px rgba(36,84,197,0.55)', transform: 'translateY(-1px)' },
         },
+        containedSuccess: {
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0) 60%)',
+          '&:hover': { boxShadow: '0 8px 18px -6px rgba(15,148,105,0.5)', transform: 'translateY(-1px)' },
+        },
+        outlinedPrimary: { borderColor: colors.borderStrong, color: colors.textPrimary, backgroundColor: colors.paper,
+          '&:hover': { borderColor: colors.primary, color: colors.primary, backgroundColor: colors.primarySoft } },
         outlined: { borderColor: colors.border, '&:hover': { backgroundColor: colors.hover, borderColor: colors.borderStrong, transform: 'translateY(-1px)' } },
         sizeLarge: { padding: '9px 20px', fontSize: '0.9375rem', minHeight: 42 },
         sizeSmall: { padding: '4px 10px', fontSize: '0.8125rem', minHeight: 30 },
@@ -129,6 +137,7 @@ export const buildTheme = (mode = 'light') => {
           border: `1px solid ${colors.border}`,
           boxShadow: shadows.card,
           backgroundImage: 'none',
+          transition: 'box-shadow .22s ease, border-color .22s ease, transform .22s ease',
         },
       },
     },
@@ -171,7 +180,7 @@ export const buildTheme = (mode = 'light') => {
 
     MuiChip: {
       styleOverrides: {
-        root: { fontWeight: 600, fontSize: '0.6875rem', borderRadius: radii.pill, height: 22 },
+        root: { fontWeight: 650, fontSize: '0.6875rem', borderRadius: radii.pill, height: 22, letterSpacing: '0.01em' },
         label: { paddingLeft: 8, paddingRight: 8 },
         sizeSmall: { height: 20, fontSize: '0.6875rem' },
       },
@@ -184,14 +193,15 @@ export const buildTheme = (mode = 'light') => {
       styleOverrides: {
         // 13px cells on a 40px row — dense enough to show a useful number of
         // records without the cramped feel of a 12px grid.
-        root: { borderColor: colors.border, padding: '10px 16px', fontSize: '0.8125rem', lineHeight: 1.45 },
+        root: { borderColor: colors.border, padding: '11px 16px', fontSize: '0.8125rem', lineHeight: 1.45, color: colors.textPrimary },
         head: {
           fontWeight: 600,
           fontSize: '0.6875rem',
-          letterSpacing: '0.05em',
+          letterSpacing: '0.06em',
           textTransform: 'uppercase',
           backgroundColor: colors.tableHead,
-          color: colors.textSecondary,
+          color: colors.textMuted,
+          borderBottom: `1px solid ${colors.border}`,
           padding: '9px 16px',
           whiteSpace: 'nowrap',
         },
@@ -221,7 +231,7 @@ export const buildTheme = (mode = 'light') => {
 
     MuiTooltip: {
       styleOverrides: {
-        tooltip: { backgroundColor: '#1F2937', fontSize: '0.6875rem', borderRadius: 6, padding: '5px 9px' },
+        tooltip: { backgroundColor: '#0F172A', fontSize: '0.72rem', fontWeight: 500, borderRadius: 7, padding: '6px 10px', boxShadow: '0 8px 20px -6px rgba(15,23,42,0.35)' },
       },
     },
 
@@ -240,7 +250,16 @@ export const buildTheme = (mode = 'light') => {
     },
     MuiTab: {
       styleOverrides: {
-        root: { textTransform: 'none', fontSize: '0.875rem', fontWeight: 550, minHeight: 44, padding: '10px 14px' },
+        root: { textTransform: 'none', fontSize: '0.875rem', fontWeight: 600, minHeight: 44, padding: '10px 14px', color: colors.textSecondary, '&.Mui-selected': { color: colors.primary } },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: { indicator: { height: 3, borderRadius: '3px 3px 0 0' } },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: { textTransform: 'none', fontWeight: 600, fontSize: '0.8125rem', color: colors.textSecondary, borderColor: colors.border,
+          '&.Mui-selected': { backgroundColor: colors.primarySoft, color: colors.primary, '&:hover': { backgroundColor: colors.primarySoft } } },
       },
     },
     MuiTablePagination: {

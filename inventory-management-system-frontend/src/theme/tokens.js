@@ -1,87 +1,84 @@
-// Central design tokens — Scandinavian-minimal light theme for SensoVibe.
-// Calm, warm, spacious. Brand navy is used only for primary actions and
-// selected states; orange is a rare accent (notifications / alerts).
+// Central design tokens for SensoVibe (UI v2): cool slate neutrals, white cards with
+// real depth, a deep-navy sidebar, royal-blue actions and clear semantic colours.
 
 // Raw palettes. Components use `colors` / `tints` below, which are CSS variables
 // that switch with the light / dark mode (see ColorModeProvider).
 export const lightColors = {
-  // Surfaces — warm off-white canvas, white cards, WHITE sidebar
-  canvas: '#F7F6F3',
+  // Surfaces — cool, crisp canvas; white cards that lift off it
+  canvas: '#F3F5F9',
   paper: '#FFFFFF',
-  sidebar: '#FFFFFF',
-  sidebarHover: '#F5F4F1',
-  sidebarActive: '#EEF3FA',
-  border: '#EAE8E3',
-  borderStrong: '#DEDCD6',
-  hover: '#F5F4F1',
-  tableHead: '#F5F4F1',
-  rowHover: '#FAF9F7',
+  sidebar: '#0F1B33',
+  sidebarHover: 'rgba(255,255,255,0.06)',
+  sidebarActive: 'rgba(99,140,255,0.16)',
+  border: '#E3E7EE',
+  borderStrong: '#CFD6E1',
+  hover: '#F1F4F9',
+  tableHead: '#F8FAFC',
+  rowHover: '#F6F8FC',
   glass: 'rgba(255,255,255,0.85)',
-  overlay: 'rgba(255,255,255,0.9)',
+  overlay: 'rgba(255,255,255,0.82)',
 
-  // Brand — deep navy-blue from the SensoVibe logo, used sparingly
-  primary: '#22497F',
-  primaryHover: '#1A3A66',
-  primaryDark: '#16305C',
-  primarySoft: '#EEF3FA',
+  // Brand — royal blue for actions, deep navy for chrome
+  primary: '#2454C5',
+  primaryHover: '#1C45A8',
+  primaryDark: '#163784',
+  primarySoft: '#EAF0FD',
 
-  // Orange accent — used only for notifications / small highlights
-  accent: '#E08A22',
-  accentSoft: '#FBF1E2',
+  accent: '#F08A1C',
+  accentSoft: '#FEF1E2',
 
-  // Semantic — muted, calm variants
-  success: '#3C8C6A',
-  successSoft: '#EDF5F0',
-  warning: '#C08536',
-  warningSoft: '#FAF3E8',
-  danger: '#C1524A',
-  dangerSoft: '#FBEDEB',
-  info: '#22497F',
-  infoSoft: '#EEF3FA',
+  // Semantic — clear and confident, not neon
+  success: '#0F9469',
+  successSoft: '#E6F6EF',
+  warning: '#D27C0A',
+  warningSoft: '#FDF2E1',
+  danger: '#D93B3B',
+  dangerSoft: '#FDECEC',
+  info: '#2454C5',
+  infoSoft: '#EAF0FD',
 
-  // Text — warm ink
-  textPrimary: '#1E2329',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
+  // Text — slate ink
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#94A3B8',
   textInverse: '#FFFFFF',
 };
 
 export const darkColors = {
-  // Deep navy-slate surfaces, layered so cards lift off the canvas.
-  canvas: '#0E131D',
-  paper: '#161D2B',
-  sidebar: '#121826',
-  sidebarHover: '#1B2333',
-  sidebarActive: '#1C2A45',
-  border: '#253047',
-  borderStrong: '#33405A',
-  hover: '#1B2333',
-  tableHead: '#1A2232',
-  rowHover: '#1A2232',
+  canvas: '#0B1120',
+  paper: '#121A2B',
+  sidebar: '#0A1224',
+  sidebarHover: 'rgba(255,255,255,0.06)',
+  sidebarActive: 'rgba(99,140,255,0.18)',
+  border: '#1F2A40',
+  borderStrong: '#2E3B55',
+  hover: '#182236',
+  tableHead: '#141D30',
+  rowHover: '#162033',
   glass: 'rgba(255,255,255,0.04)',
-  overlay: 'rgba(22,29,43,0.92)',
+  overlay: 'rgba(14,21,36,0.85)',
 
-  primary: '#5B8FDE',
-  primaryHover: '#76A3E6',
-  primaryDark: '#3F72C2',
-  primarySoft: '#1B2944',
+  primary: '#5B8CFF',
+  primaryHover: '#7AA2FF',
+  primaryDark: '#3E6FE6',
+  primarySoft: '#17264A',
 
-  accent: '#F0A44B',
+  accent: '#F5A54A',
   accentSoft: '#36281A',
 
-  success: '#4FBF8F',
-  successSoft: '#14302A',
-  warning: '#E2A957',
+  success: '#34C98F',
+  successSoft: '#10302A',
+  warning: '#F0B04F',
   warningSoft: '#342816',
-  danger: '#EF7B72',
+  danger: '#F27C74',
   dangerSoft: '#3A1E1F',
-  info: '#5B8FDE',
-  infoSoft: '#1B2944',
+  info: '#5B8CFF',
+  infoSoft: '#17264A',
 
-  textPrimary: '#E7EBF3',
-  textSecondary: '#A3ADC2',
-  textMuted: '#6F7A90',
-  textInverse: '#0E131D',
+  textPrimary: '#E8EDF6',
+  textSecondary: '#A6B1C6',
+  textMuted: '#6C7890',
+  textInverse: '#0B1120',
 };
 
 const lightTints = {
@@ -123,30 +120,30 @@ export const cssVariables = (mode) => {
 export const fade = (color, amount) => `color-mix(in srgb, ${color} ${Math.round(amount * 100)}%, transparent)`;
 
 export const radii = {
-  card: 12,
-  button: 8,
-  input: 8,
-  table: 12,
-  modal: 14,
+  card: 14,
+  button: 9,
+  input: 9,
+  table: 14,
+  modal: 16,
   pill: 999,
 };
 
 // Very subtle, soft shadows — barely-there at rest, gentle lift on hover.
 export const shadows = {
-  xs: '0 1px 2px rgba(16,24,40,0.04)',
-  sm: '0 1px 2px rgba(16,24,40,0.05)',
-  card: '0 1px 2px rgba(16,24,40,0.03)',
-  cardHover: '0 8px 24px rgba(16,24,40,0.06)',
-  lg: '0 16px 40px rgba(16,24,40,0.10)',
+  xs: '0 1px 2px rgba(15,23,42,0.05)',
+  sm: '0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04)',
+  card: '0 1px 2px rgba(15,23,42,0.04), 0 2px 8px -2px rgba(15,23,42,0.05)',
+  cardHover: '0 12px 28px -8px rgba(15,23,42,0.14), 0 2px 6px rgba(15,23,42,0.04)',
+  lg: '0 24px 56px -12px rgba(15,23,42,0.22)',
   navbar: '0 1px 0 rgba(16,24,40,0.04)',
 };
 
 // Chrome dimensions follow enterprise dashboard norms (Linear/Notion ≈240px rail,
 // Fiori/MS Admin ≈48–56px top bar) rather than the previous oversized values.
 export const layout = {
-  sidebarWidth: 248,
+  sidebarWidth: 256,
   sidebarCollapsedWidth: 64,
-  navbarHeight: 56,
+  navbarHeight: 60,
   gap: 20,
 };
 
