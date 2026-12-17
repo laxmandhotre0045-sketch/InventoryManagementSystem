@@ -71,6 +71,11 @@ public class Equipment extends TenantScoped {
     @Column(name = "purchase_id")
     private Long purchaseId;
 
+    /** How many units this record stands for (1 for a single, serial-numbered item). */
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer quantity = 1;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -78,6 +83,7 @@ public class Equipment extends TenantScoped {
     public void prePersist() {
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
+        if (quantity == null || quantity < 1) quantity = 1;
     }
 
     @PreUpdate

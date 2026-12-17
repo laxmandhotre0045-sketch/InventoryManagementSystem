@@ -3,7 +3,7 @@ import {
   Box, Button, Card, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, TextField, MenuItem, Snackbar, Alert, Grid, Tooltip, InputAdornment,
 } from '@mui/material';
-import { Plus, Pencil, Trash2, Filter, X, Cpu, Search, Eye, ShieldAlert, History } from 'lucide-react';
+import { Plus, Minus, Pencil, Trash2, Filter, X, Cpu, Search, Eye, ShieldAlert, History } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   getEquipment, searchEquipment, createEquipment, updateEquipment, deleteEquipment,
@@ -19,7 +19,7 @@ import useDebouncedValue from '../hooks/useDebouncedValue';
 import { colors } from '../theme/tokens';
 
 const emptyForm = {
-  name: '', serialNumber: '', category: '', manufacturer: '',
+  name: '', serialNumber: '', category: '', manufacturer: '', quantity: 1,
   purchaseDate: '', warrantyExpiry: '', status: 'ACTIVE', location: '', notes: '',
 };
 
@@ -103,7 +103,7 @@ const EquipmentPage = () => {
       name: row.name || '', serialNumber: row.serialNumber || '', category: row.category || '',
       manufacturer: row.manufacturer || '', purchaseDate: row.purchaseDate || '',
       warrantyExpiry: row.warrantyExpiry || '', status: row.status || 'ACTIVE',
-      location: row.location || '', notes: row.notes || '',
+      location: row.location || '', notes: row.notes || '', quantity: row.quantity || 1,
     });
     setDialogOpen(true);
   };
@@ -111,7 +111,12 @@ const EquipmentPage = () => {
   const handleSave = async () => {
     try {
       // itemCode is system-generated — never sent to the API.
-      const payload = { ...form };
+      const qty = Number(form.quantity);
+      if (!Number.isInteger(qty) || qty < 1) {
+        setSnack({ open: true, message: 'Quantity must be a whole number, 1 or more', severity: 'error' });
+        return;
+      }
+      const payload = { ...form, quantity: qty };
       delete payload.itemCode;
       if (editId) {
         await updateEquipment(editId, payload);
@@ -155,6 +160,16 @@ const EquipmentPage = () => {
         <Box component="button" type="button" onClick={() => setDetail(row)}
           sx={{ all: 'unset', cursor: 'pointer', fontWeight: 600, '&:hover': { color: colors.primary, textDecoration: 'underline' } }}>
           {row.name}
+        </Box>
+      ),
+    },
+    {
+      field: 'quantity', headerName: 'Qty', align: 'right', exportValue: (row) => row.quantity ?? 1,
+      render: (row) => (
+        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 34, px: 1, py: 0.25, borderRadius: 999,
+          fontWeight: 700, fontVariantNumeric: 'tabular-nums', bgcolor: (row.quantity ?? 1) > 1 ? colors.primarySoft : 'transparent',
+          color: (row.quantity ?? 1) > 1 ? colors.primary : colors.textSecondary }}>
+          {row.quantity ?? 1}
         </Box>
       ),
     },
@@ -252,6 +267,28 @@ const EquipmentPage = () => {
                 />
               </Grid>
             ))}
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Quantity" fullWidth required type="number" value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: e.target.value === '' ? '' : Number(e.target.value) })}
+                inputProps={{ min: 1, step: 1, style: { textAlign: 'center', fontWeight: 700 } }}
+                helperText={Number(form.quantity) > 1 ? `${form.quantity} identical units in this record` : 'Number of units (1 for a single item)'}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <IconButton size="small" aria-label="One less" disabled={Number(form.quantity) <= 1}
+                        onClick={() => setForm({ ...form, quantity: Math.max(1, (Number(form.quantity) || 1) - 1) })}><Minus size={15} /></IconButton>
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton size="small" aria-label="One more"
+                        onClick={() => setForm({ ...form, quantity: (Number(form.quantity) || 0) + 1 })}><Plus size={15} /></IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+              />
+            </Grid>
             <Grid item xs={12} sm={6}>
               <TextField select label="Status" fullWidth value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}>

@@ -15,6 +15,10 @@ public interface EquipmentRepository extends JpaRepository<Equipment, Long>, Jpa
     Page<Equipment> findByNameContainingIgnoreCaseOrSerialNumberContainingIgnoreCase(String name, String serialNumber, Pageable pageable);
     long countByStatus(String status);
 
+    /** Total units across all equipment records (a record can stand for several units). */
+    @Query("SELECT COALESCE(SUM(e.quantity), 0) FROM Equipment e")
+    long sumQuantity();
+
     Optional<Equipment> findByItemCode(String itemCode);
 
     List<Equipment> findByItemCodeIsNullOrderByIdAsc();

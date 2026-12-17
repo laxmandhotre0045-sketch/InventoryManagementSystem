@@ -51,7 +51,7 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     public DashboardSummaryResponse getDashboardSummary() {
         DashboardSummaryResponse response = new DashboardSummaryResponse();
-        response.setTotalEquipment(equipmentRepository.count());
+        response.setTotalEquipment(equipmentRepository.sumQuantity());
         response.setTotalComponents(componentRepository.countNonArchived());
         response.setTotalProjects(projectRepository.count());
         response.setActiveProjects(projectRepository.countByStatus(ProjectStatus.ACTIVE));
