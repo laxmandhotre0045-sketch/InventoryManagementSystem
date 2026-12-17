@@ -59,6 +59,7 @@ const EquipmentDetailsDrawer = ({ equipment, open, onClose, canEdit, onEdit, sta
         <Box sx={{ p: 2, borderRadius: 2.5, border: `1px solid ${colors.border}`, bgcolor: colors.paper }}>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 1.75 }}>
             <Fact label="Status"><StatusBadge status={statusOf(e.status)} label={e.status || 'UNKNOWN'} /></Fact>
+            <Fact label="Quantity"><b>{e.quantity ?? 1}</b> {(e.quantity ?? 1) === 1 ? 'unit' : 'units'}</Fact>
             <Fact label="Serial number">{e.serialNumber}</Fact>
             <Fact label="Manufacturer">{e.manufacturer}</Fact>
             <Fact label="Location">{e.location}</Fact>

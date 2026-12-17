@@ -169,6 +169,7 @@ public class PurchaseServiceImpl implements PurchaseService {
                         .manufacturer(line.getManufacturer())
                         .purchaseDate(request.getPurchaseDate())
                         .status("ACTIVE")
+                        .quantity(line.getQuantity() == null || line.getQuantity() < 1 ? 1 : line.getQuantity())
                         .build());
                 equipmentLines++;
                 totalAmount = totalAmount.add(lineValue(line));

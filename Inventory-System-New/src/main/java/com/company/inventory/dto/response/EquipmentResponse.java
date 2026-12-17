@@ -45,6 +45,8 @@ public class EquipmentResponse {
     @Schema(description = "Purchase this equipment was registered from (null when added by hand)")
     private Long purchaseId;
 
+    private Integer quantity;
+
     @Schema(description = "Record created timestamp")
     private LocalDateTime createdAt;
 

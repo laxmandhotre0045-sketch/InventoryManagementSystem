@@ -33,6 +33,11 @@ public class EquipmentRequest {
     @Schema(description = "Warranty expiry date")
     private LocalDate warrantyExpiry;
 
+    @Schema(description = "How many units this record stands for (default 1)", example = "5")
+    @jakarta.validation.constraints.Min(value = 1, message = "Quantity must be at least 1")
+    @jakarta.validation.constraints.Max(value = 1000000, message = "Quantity is too large")
+    private Integer quantity;
+
     @Schema(description = "Current equipment status", example = "AVAILABLE")
     @Size(max = 60, message = "Status must be at most 60 characters")
     private String status;

@@ -26,6 +26,7 @@ public class EquipmentMapper {
         response.setLocation(equipment.getLocation());
         response.setNotes(equipment.getNotes());
         response.setPurchaseId(equipment.getPurchaseId());
+        response.setQuantity(equipment.getQuantity() == null ? 1 : equipment.getQuantity());
         response.setCreatedAt(equipment.getCreatedAt());
         response.setUpdatedAt(equipment.getUpdatedAt());
         return response;
@@ -46,6 +47,7 @@ public class EquipmentMapper {
                 .status(request.getStatus())
                 .location(request.getLocation())
                 .notes(request.getNotes())
+                .quantity(request.getQuantity() == null ? 1 : request.getQuantity())
                 .build();
     }
 
@@ -63,5 +65,7 @@ public class EquipmentMapper {
         equipment.setStatus(request.getStatus());
         equipment.setLocation(request.getLocation());
         equipment.setNotes(request.getNotes());
+        // Older clients don't send a quantity — keep what is stored.
+        if (request.getQuantity() != null) equipment.setQuantity(request.getQuantity());
     }
 }
