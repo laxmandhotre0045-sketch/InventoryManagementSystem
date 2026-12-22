@@ -32,6 +32,10 @@ public class BomLineResult {
     @Schema(description = "Footprint / package from the BOM", example = "0805")
     private String bomFootprint;
 
+    @Schema(description = "What the BOM line is, from its reference letter / footprint / value", example = "Capacitor")
+    private String bomType;
+    @Schema(description = "Package of the BOM line, e.g. 0603, SOT-23, LQFP-48", example = "0603")
+    private String bomPackage;
     @Schema(description = "Designators from the BOM", example = "R1, R2, R5")
     private String designators;
 

@@ -25,13 +25,21 @@ const newRequestId = () => (globalThis.crypto?.randomUUID
   ? globalThis.crypto.randomUUID()
   : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 
-/** What the BOM said for one line, in one string (kept in the usage note). */
-const bomText = (l) => [l.designators, l.bomPart, l.bomName, l.bomValue, l.bomFootprint].filter(Boolean).join(' · ');
+/** What the part is: type, value, package, part number — the reference designators only say where it goes. */
+const partText = (l) => [l.bomType, l.bomValue, l.bomPackage, l.bomPart, l.bomName && l.bomName !== l.bomValue ? l.bomName : null]
+  .filter(Boolean).join(' · ');
+/** Kept in the usage note: the part first, then where it sits on the board. */
+const bomText = (l) => [partText(l), l.designators && `refs ${l.designators}`].filter(Boolean).join(' · ');
 
 /** A line from the server → editable verify row. Nothing starts confirmed: the user checks every one. */
 const toRow = (l, i) => {
   const options = [];
-  if (l.componentId) options.push({ id: l.componentId, componentName: l.componentName, itemCode: l.itemCode, quantity: l.inStock, confidence: l.confidence });
+  if (l.componentId) {
+    options.push({
+      id: l.componentId, componentName: l.componentName, itemCode: l.itemCode, quantity: l.inStock, confidence: l.confidence,
+      type: l.type, value: l.value,
+    });
+  }
   for (const a of l.alternatives || []) {
     if (!options.some((o) => o.id === a.componentId)) {
       options.push({ id: a.componentId, componentName: a.componentName, quantity: a.inStock, confidence: a.confidence });
@@ -293,10 +301,21 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                       </span>
                     </Tooltip>
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted }}>BOM row {r.line.rowNumber}</Typography>
-                      <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>{r.line.bomPart || r.line.bomName || r.line.bomValue || '—'}</Typography>
-                      <Typography sx={{ fontSize: '0.72rem', color: colors.textSecondary }}>
-                        {[r.line.bomPart && r.line.bomName, r.line.bomValue, r.line.bomFootprint, r.line.designators].filter(Boolean).join(' · ')}
+                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                        {r.line.bomType && <Chip size="small" label={r.line.bomType} sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600 }} />}
+                        {r.line.bomPackage && (
+                          <Chip size="small" label={r.line.bomPackage}
+                            sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: colors.primarySoft, color: colors.primary }} />
+                        )}
+                      </Box>
+                      <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mt: 0.25 }}>
+                        {r.line.bomValue || r.line.bomPart || r.line.bomName || '—'}
+                      </Typography>
+                      {(r.line.bomPart && r.line.bomPart !== r.line.bomValue) && (
+                        <Typography sx={{ fontSize: '0.72rem', color: colors.textSecondary, fontFamily: 'ui-monospace, Consolas, monospace' }}>{r.line.bomPart}</Typography>
+                      )}
+                      <Typography sx={{ fontSize: '0.68rem', color: colors.textMuted }}>
+                        Row {r.line.rowNumber}{r.line.designators ? ` · refs ${r.line.designators}` : ''}
                       </Typography>
                     </Box>
                     <Box sx={{ minWidth: 0, gridColumn: { xs: '2', md: 'auto' } }}>
@@ -309,8 +328,15 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                             {r.component.quantity ?? 0} in stock{short(r) ? ' — not enough' : ''}
                           </Typography>
                         )}
-                        {r.line.note && <Tooltip title={r.line.note}><TriangleAlert size={13} color={colors.warning} /></Tooltip>}
+                        {r.component?.type && (
+                          <Typography sx={{ fontSize: '0.7rem', color: colors.textSecondary }}>· stock: {r.component.type}</Typography>
+                        )}
                       </Box>
+                      {r.line.note && r.component?.id === r.line.componentId && (
+                        <Typography sx={{ fontSize: '0.7rem', color: colors.warning, mt: 0.25, display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
+                          <TriangleAlert size={12} style={{ marginTop: 2, flex: 'none' }} /> {r.line.note}
+                        </Typography>
+                      )}
                     </Box>
                     <TextField size="small" type="number" label="Qty" value={r.qty} inputProps={{ min: 1 }}
                       onChange={(e) => update(r.key, { qty: e.target.value })}
@@ -337,7 +363,7 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                 <Box key={r.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: '0.82rem', py: 0.5, borderBottom: `1px dashed ${colors.border}` }}>
                   <Box sx={{ minWidth: 0 }}>
                     <b>{r.component.componentName}</b>
-                    <Box sx={{ fontSize: '0.72rem', color: colors.textMuted }}>BOM: {bomText(r.line) || `row ${r.line.rowNumber}`}</Box>
+                    <Box sx={{ fontSize: '0.72rem', color: colors.textMuted }}>BOM: {partText(r.line) || `row ${r.line.rowNumber}`}</Box>
                   </Box>
                   <Box sx={{ whiteSpace: 'nowrap' }}>{r.qty} pcs <Box component="span" sx={{ color: colors.textMuted }}>({(r.component.quantity ?? 0) - (Number(r.qty) || 0)} left)</Box></Box>
                 </Box>

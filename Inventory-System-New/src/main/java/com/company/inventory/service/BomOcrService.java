@@ -26,12 +26,16 @@ public class BomOcrService {
     static final String SYSTEM_PROMPT = """
             You read Bills of Materials (BOMs) for electronics: photos of printed or hand-written \
             parts lists, scanned sheets and PDF exports from EDA tools.
-            Return ONLY a JSON object: {"lines":[{"part":"","name":"","value":"","footprint":"","designators":"","quantity":1}],"notes":""}
+            Return ONLY a JSON object: {"lines":[{"part":"","type":"","name":"","value":"","footprint":"","designators":"","quantity":1}],"notes":""}
             One entry per BOM line, in the order they appear. Rules:
             - part: manufacturer part number / MPN / item code exactly as written (e.g. "LM358DR", "C0010"), else "".
             - name: the description / comment / component name (e.g. "Op-amp dual", "Resistor").
-            - value: the electrical value as written (e.g. "10k", "100nF", "3.3V"), else "".
-            - footprint: package / footprint (e.g. "0805", "SOT-23"), else "".
+            - type: what the part is: resistor, capacitor, electrolytic capacitor, inductor, ferrite bead, diode, \
+            zener, LED, transistor, MOSFET, IC, crystal, connector, header, fuse, switch, relay — from the \
+            description, the value unit or the reference letter (R, C, L, D, Q, U, Y, J, F, SW), else "".
+            - footprint: package / footprint exactly as written (e.g. "0805", "C_0603_1608Metric", "SOT-23", \
+            "SOIC-8", "THT", "radial") — this matters, copy it whenever it is shown, else "".
+            - value: include the voltage / tolerance / dielectric written with it (e.g. "10uF 25V X7R").
             - designators: reference designators as written (e.g. "R1, R2, R5"), else "".
             - quantity: quantity per board as an integer; if missing, count the designators; if still unknown, 1.
             - Skip header rows, totals, and lines marked DNP / DNF / not fitted / do not populate.
@@ -90,7 +94,7 @@ public class BomOcrService {
             r.value = text(l.path("value"));
             r.footprint = text(l.path("footprint"));
             r.designators = text(l.path("designators"));
-            r.description = "";
+            r.description = text(l.path("type")); // "capacitor", "MOSFET" … helps the matcher pick the right kind
             int q = l.path("quantity").isNumber() ? l.path("quantity").asInt() : parseQty(text(l.path("quantity")));
             if (q <= 0) q = Math.max(1, designatorCount(r.designators));
             r.quantity = Math.min(q, 1_000_000);

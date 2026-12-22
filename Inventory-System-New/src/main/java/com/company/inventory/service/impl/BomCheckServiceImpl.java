@@ -86,7 +86,11 @@ public class BomCheckServiceImpl implements BomCheckService {
         for (BomRow row : rows) {
             BomMatcher.Line prepared = new BomMatcher.Line(row);
             BomMatcher.Result result = BomMatcher.match(prepared, inventory);
-            lines.add(describe(row, b, result));
+            BomLineResult described = describe(row, b, result);
+            // Type and package identify the part; reference designators only say where it goes.
+            described.setBomType(BomMatcher.kindLabel(prepared.kind));
+            described.setBomPackage(BomMatcher.packageLabel(row.footprint, prepared.size));
+            lines.add(described);
             matches.add(result.best());
         }
 

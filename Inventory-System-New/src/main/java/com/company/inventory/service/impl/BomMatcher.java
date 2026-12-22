@@ -350,14 +350,106 @@ final class BomMatcher {
         } else if (l.dielectric == null && c.dielectric != null && !"CER".equals(c.dielectric)) {
             s -= 3; // BOM did not ask for tantalum / electrolytic
         }
-        if (l.mounting != null && c.mounting != null && !l.mounting.equals(c.mounting)) {
-            s -= 2;
-            note = addNote(note, "BOM says " + l.mounting + ", stock item is " + c.mounting);
-        }
         if (c.zener && !l.zener) {
             s -= 4;
         }
-        return new Match(c, m.type, m.confidence, s, note);
+        // ---- Package: a part is only "the same part" in the same package.
+        String conf = m.confidence;
+        String pkg = l.size != null ? l.size : l.mounting;
+        boolean mountClash = l.mounting != null && c.mounting != null && !l.mounting.equals(c.mounting);
+        if (mountClash) {
+            // An 0603 SMD resistor and a through-hole one share a value but are not the same part.
+            s -= 15;
+            conf = "LOW";
+            note = addNote(note, "Package differs — BOM needs " + describePackage(l.size, l.mounting)
+                    + ", stock item is " + describePackage(c.size, c.mounting));
+        } else if (l.size != null && l.size.equals(c.size)) {
+            boolean kindsKnown = l.kind != Kind.UNKNOWN && c.kind != Kind.UNKNOWN;
+            boolean capUnsure = isCap(l, c) && ((l.voltage != null && c.voltage == null)
+                    || (l.dielectric == null && c.dielectric != null && !"CER".equals(c.dielectric)));
+            s += 8;
+            if (kindsKnown && !capUnsure && ("VALUE".equals(m.type) || "WORDS".equals(m.type)) && "MEDIUM".equals(conf)) {
+                conf = "HIGH"; // same type, same value, same package
+            }
+        } else if (pkg != null && c.size == null && c.mounting == null) {
+            note = addNote(note, "Stock item has no package recorded — check it is " + describePackage(l.size, l.mounting));
+        } else if (l.size != null && c.size == null && c.mounting != null) {
+            note = addNote(note, "Stock item is " + c.mounting + " but its size is not recorded — check it is " + l.size);
+        }
+        return new Match(c, m.type, conf, s, note);
+    }
+
+    private static String describePackage(String size, String mounting) {
+        if (size != null) return size + " (SMD)";
+        if ("THT".equals(mounting)) return "through-hole (THT)";
+        if ("SMD".equals(mounting)) return "SMD";
+        return "unknown package";
+    }
+
+    // ================================================================== labels for the screen
+
+    /** "Capacitor", "Resistor" … for showing what the BOM line is. */
+    static String kindLabel(Kind k) {
+        return switch (k) {
+            case RES -> "Resistor";
+            case POT -> "Potentiometer";
+            case CAP -> "Capacitor";
+            case IND -> "Inductor";
+            case FERRITE -> "Ferrite bead";
+            case DIODE -> "Diode";
+            case LED -> "LED";
+            case TRANSISTOR -> "Transistor";
+            case IC -> "IC";
+            case XTAL -> "Crystal";
+            case CONN -> "Connector";
+            case FUSE -> "Fuse";
+            case SWITCH -> "Switch";
+            case RELAY -> "Relay";
+            default -> null;
+        };
+    }
+
+    /** Package for the screen: "0603", "SOT-23", "LQFP-48", "Elec 8x10" — from the footprint. */
+    static String packageLabel(String footprint, String size) {
+        if (size != null) return size;
+        if (blank(footprint)) return null;
+        String f = footprint.trim();
+        Matcher m = FOOTPRINT_PREFIX.matcher(f);
+        if (m.find() && m.end() < f.length()) f = f.substring(m.end());
+        f = f.replaceAll("_\\d{4}Metric\\b", "").replaceAll("_P\\d+(\\.\\d+)?mm\\b", "").replace('_', ' ').trim();
+        return f.length() > 28 ? f.substring(0, 28) : f;
+    }
+
+    /** KiCad footprint libraries start with what the part is: R_, C_, CP_, LED_, SW_ … */
+    private static final Pattern FOOTPRINT_PREFIX = Pattern.compile(
+            "(?i)^(r|c|cp|l|d|led|sw|fuse|crystal|relay|pinheader|pinsocket|terminalblock|batteryholder|conn|connector)_");
+
+    /** KiCad electrolytic / disc footprints say the mounting only by their family name. */
+    static String footprintMounting(String footprint) {
+        if (blank(footprint)) return null;
+        String f = footprint.trim().toLowerCase(Locale.ROOT);
+        if (f.startsWith("cp_elec") || f.contains("_smd") || f.startsWith("smd")) return "SMD";
+        if (f.startsWith("cp_radial") || f.startsWith("c_radial") || f.startsWith("c_disc") || f.startsWith("c_axial")
+                || f.startsWith("r_axial") || f.startsWith("d_do-41") || f.contains("_tht") || f.contains("_axial")) return "THT";
+        return null;
+    }
+
+    static Kind kindOfFootprint(String footprint) {
+        if (blank(footprint)) return Kind.UNKNOWN;
+        String f = footprint.trim().toLowerCase(Locale.ROOT);
+        if (f.startsWith("r_") || f.startsWith("r-array")) return Kind.RES;
+        if (f.startsWith("c_") || f.startsWith("cp_")) return Kind.CAP;
+        if (f.startsWith("led_")) return Kind.LED;
+        if (f.startsWith("d_")) return Kind.DIODE;
+        if (f.startsWith("l_")) return Kind.IND;
+        if (f.startsWith("crystal") || f.startsWith("oscillator")) return Kind.XTAL;
+        if (f.startsWith("sw_") || f.startsWith("button")) return Kind.SWITCH;
+        if (f.startsWith("fuse")) return Kind.FUSE;
+        if (f.startsWith("relay")) return Kind.RELAY;
+        if (f.matches("^(pinheader|pinsocket|terminalblock|batteryholder|conn|connector|jst|usb|rj45|microsd|sd_|idc|molex|phoenix).*")) {
+            return Kind.CONN;
+        }
+        return Kind.UNKNOWN;
     }
 
     /** A candidate is ruled out when value, size, colour, dielectric, rating or kind clearly differ. */
@@ -646,8 +738,11 @@ final class BomMatcher {
             String text = join(row.name, row.value, row.description);
             this.zener = text.toLowerCase(Locale.ROOT).contains("zener");
             this.value = bomValue(row, kind, zener);
-            this.size = ElectronicsText.sizeCode(join(row.footprint, row.name, row.description, row.part));
-            this.mounting = ElectronicsText.mountingOf(join(text, row.footprint));
+            // Footprint names use "_" between words ("Crystal_SMD_3225", "D_SOD-323"): read them as words.
+            String fp = row.footprint == null ? null : row.footprint.replace('_', ' ');
+            this.size = ElectronicsText.sizeCode(join(fp, row.name, row.description, row.part));
+            String fpMount = footprintMounting(row.footprint);
+            this.mounting = fpMount != null ? fpMount : ElectronicsText.mountingOf(join(text, fp));
             this.color = colorOf(join(text, row.footprint));
             this.dielectric = dielectricOf(text);
             Double v = null;
@@ -815,6 +910,14 @@ final class BomMatcher {
             if (k != Kind.UNKNOWN) {
                 return k;
             }
+        }
+        // KiCad / Altium footprint names start with the kind: "C_0603_…", "SW_Push", "BatteryHolder_…".
+        Kind fk = kindOfFootprint(row.footprint);
+        if (fk != Kind.UNKNOWN) {
+            if (fk == Kind.DIODE && kindOfText(join(text, row.value)) == Kind.LED) {
+                return Kind.LED;
+            }
+            return fk;
         }
         if (!blank(row.value)) {
             String v = row.value.toLowerCase(Locale.ROOT);
