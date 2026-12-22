@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Autocomplete, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
-  DialogTitle, FormControlLabel, LinearProgress, MenuItem, Step, StepLabel, Stepper, TextField, Tooltip, Typography,
+  DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Step, StepLabel, Stepper, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { CheckCheck, FileSpreadsheet, FileUp, PackageMinus, ScanText, TriangleAlert } from 'lucide-react';
+import { CheckCheck, CircuitBoard, FileSpreadsheet, FileUp, Minus, PackageMinus, Plus, ScanText, TriangleAlert } from 'lucide-react';
 import { getComponents } from '../../api/componentApi';
 import { getProjects } from '../../api/projectApi';
 import { extractBomForUsage, recordBomUsage, USAGE_REASONS } from '../../api/usedComponentApi';
@@ -50,7 +50,9 @@ const toRow = (l, i) => {
     line: l,
     component: options[0] || null,
     suggestions: options,
+    perBoard: l.quantityPerBoard || 1,
     qty: l.requiredQuantity || l.quantityPerBoard || 1,
+    qtyEdited: false, // typed by hand: changing the board count leaves it alone
     confirmed: false,
     confidence: l.componentId ? (l.confidence || 'LOW') : 'NONE',
   };
@@ -158,6 +160,13 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
 
   const update = (key, patch) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
+  /** Boards changed: every line becomes per-board quantity × boards (hand-typed ones stay). */
+  const changeBoards = (value) => {
+    const n = Math.max(1, Math.min(100000, Math.floor(Number(value)) || 1));
+    setBoards(n);
+    setRows((rs) => rs.map((r) => (r.qtyEdited ? r : { ...r, qty: r.perBoard * n })));
+  };
+
   // Stock needed per part across all ticked lines (two lines may use the same part).
   const needByPart = useMemo(() => {
     const m = new Map();
@@ -234,8 +243,9 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
               </Alert>
             )}
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '120px 1fr' }, gap: 1.5 }}>
-              <TextField label="Boards built" type="number" value={boards} inputProps={{ min: 1 }}
-                onChange={(e) => setBoards(e.target.value)} helperText="BOM qty × boards" />
+              <TextField label="Number of boards" type="number" value={boards} inputProps={{ min: 1, max: 100000 }}
+                onChange={(e) => setBoards(e.target.value)} onBlur={(e) => setBoards(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
+                helperText="Each BOM qty × boards (can change later)" />
               {project ? (
                 <TextField label="Project" value={project.projectName} disabled />
               ) : (
@@ -263,6 +273,28 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
 
         {step === 1 && result && (
           <Box sx={{ display: 'grid', gap: 1.5 }}>
+            <Box sx={{
+              display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', p: 1.25, borderRadius: 2,
+              border: `1px solid ${colors.primary}40`, bgcolor: colors.primarySoft,
+            }}>
+              <CircuitBoard size={18} color={colors.primary} />
+              <Typography sx={{ fontWeight: 700, fontSize: '0.88rem' }}>Boards built</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <IconButton size="small" aria-label="One board less" disabled={Number(boards) <= 1}
+                  onClick={() => changeBoards(Number(boards) - 1)}><Minus size={16} /></IconButton>
+                <TextField size="small" type="number" value={boards} onChange={(e) => changeBoards(e.target.value)}
+                  inputProps={{ min: 1, max: 100000, 'aria-label': 'Number of boards', style: { textAlign: 'center', width: 64 } }}
+                  sx={{ bgcolor: '#fff' }} />
+                <IconButton size="small" aria-label="One board more" onClick={() => changeBoards(Number(boards) + 1)}><Plus size={16} /></IconButton>
+              </Box>
+              {[5, 10, 25, 50, 100].map((n) => (
+                <Chip key={n} size="small" label={`×${n}`} clickable onClick={() => changeBoards(n)}
+                  color={Number(boards) === n ? 'primary' : 'default'} variant={Number(boards) === n ? 'filled' : 'outlined'} />
+              ))}
+              <Typography sx={{ fontSize: '0.75rem', color: colors.textSecondary, flex: 1, minWidth: 180 }}>
+                Every line's quantity = qty per board × {boards}. One resistor per board × {boards} boards takes {boards} out.
+              </Typography>
+            </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
               <Chip size="small" icon={result.extraction === 'OCR' ? <ScanText size={13} /> : <FileSpreadsheet size={13} />}
                 label={result.extraction === 'OCR' ? 'Read by OCR' : `Read from ${result.sheetName ? `sheet ${result.sheetName}` : 'file columns'}`} />
@@ -339,10 +371,13 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                       )}
                     </Box>
                     <TextField size="small" type="number" label="Qty" value={r.qty} inputProps={{ min: 1 }}
-                      onChange={(e) => update(r.key, { qty: e.target.value })}
+                      onChange={(e) => update(r.key, { qty: e.target.value, qtyEdited: true })}
                       sx={{ gridColumn: { xs: '2', md: 'auto' }, maxWidth: 110 }} />
                     <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted, gridColumn: { xs: '2', md: 'auto' } }}>
-                      {r.line.quantityPerBoard} / board{Number(boards) > 1 ? ` × ${boards}` : ''}
+                      {r.qtyEdited
+                        ? <>set by hand · <Box component="span" sx={{ cursor: 'pointer', textDecoration: 'underline' }}
+                            onClick={() => update(r.key, { qty: r.perBoard * (Number(boards) || 1), qtyEdited: false })}>reset to {r.perBoard} × {boards}</Box></>
+                        : `${r.perBoard} / board × ${boards} board${Number(boards) === 1 ? '' : 's'} = ${r.perBoard * (Number(boards) || 1)}`}
                     </Typography>
                   </Box>
                 );
@@ -354,7 +389,7 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
         {step === 2 && (
           <Box sx={{ display: 'grid', gap: 1.5 }}>
             <Alert severity="warning" icon={<PackageMinus size={18} />}>
-              These <b>{confirmed.length}</b> part(s), <b>{totalPcs} pcs</b>, will be taken out of stock as
+              These <b>{confirmed.length}</b> part(s), <b>{totalPcs} pcs</b> for <b>{boards} board{Number(boards) === 1 ? '' : 's'}</b>, will be taken out of stock as
               {' '}<b>{USAGE_REASONS.find((x) => x.value === reason)?.label.toLowerCase()}</b>
               {projectName ? <> in <b>{projectName}</b></> : <> from <b>general stock</b></>}. {rows.length - confirmed.length} unticked line(s) are left alone.
             </Alert>
