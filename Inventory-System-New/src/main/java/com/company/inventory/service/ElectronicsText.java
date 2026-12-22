@@ -92,11 +92,22 @@ public final class ElectronicsText {
             return null;
         }
         boolean ohm = OHM.matcher(text).find();
-        String t = text.trim()
+        String spaced = text.trim()
                 .replace('µ', 'u').replace('μ', 'u')
-                .replace("Ω", "").replace("Ω", "")
-                .replaceAll("(?i)ohms?", "")
-                .replace(" ", "");
+                .replace("Ω", " ").replace("Ω", " ")
+                .replaceAll("(?i)ohms?", " ")
+                .trim();
+        // "470Ω 0805" is a value and a size, not 4,700,805: two separate numbers are not one value.
+        int numbers = 0;
+        for (String tok : spaced.split("\\s+")) {
+            if (!tok.isEmpty() && Character.isDigit(tok.charAt(0))) {
+                numbers++;
+            }
+        }
+        if (numbers > 1) {
+            return null;
+        }
+        String t = spaced.replace(" ", "");
         Matcher rkm = RKM.matcher(t);
         if (rkm.matches()) {
             String mult = rkm.group(2);

@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class BomFileParser {
 
-    public enum Field { PART, NAME, DESCRIPTION, VALUE, QUANTITY, DESIGNATOR, FOOTPRINT }
+    public enum Field { PART, NAME, DESCRIPTION, VALUE, QUANTITY, DESIGNATOR, FOOTPRINT, STOCK, SIDE, NOTE }
 
     /** One meaningful BOM row. */
     public static final class BomRow {
@@ -48,6 +48,12 @@ public class BomFileParser {
         public String footprint;
         public String designators;
         public int quantity;
+        /** Our own inventory item code ("C0068"), or "BUY" / "-" when the part is not stocked. */
+        public String stockCode;
+        /** Board side / mounting column, e.g. "Bottom (SMD)" or "Top (through-hole)". */
+        public String side;
+        /** Free-text note for the line; shown, never used for matching. */
+        public String note;
     }
 
     /** Everything read from the file. */
@@ -77,7 +83,8 @@ public class BomFileParser {
         HEADER_KEYS.put(Field.DESCRIPTION, List.of(
                 "description", "desc", "itemdescription", "partdescription", "details", "specification", "specs",
                 "spec"));
-        HEADER_KEYS.put(Field.VALUE, List.of("value", "val", "rating"));
+        HEADER_KEYS.put(Field.VALUE, List.of("value", "val", "rating", "partvalue", "partorvalue", "partandvalue",
+                "valuepart", "valueorpart"));
         HEADER_KEYS.put(Field.QUANTITY, List.of(
                 "qty", "quantity", "qtyperboard", "quantityperboard", "qtyper", "qnty", "count", "requiredqty",
                 "reqqty", "nos", "units", "pcs"));
@@ -86,6 +93,14 @@ public class BomFileParser {
                 "partreferences"));
         HEADER_KEYS.put(Field.FOOTPRINT, List.of(
                 "footprint", "package", "packagecase", "case", "pcbfootprint", "size"));
+        // Our own stock-list item code ("Stock: C0068"). Not "stock qty" — see isStockQuantityHeader.
+        HEADER_KEYS.put(Field.STOCK, List.of(
+                "stock", "stockcode", "stockitem", "stockitemcode", "stockno", "stockid", "inventorycode",
+                "inventoryitem", "invcode", "storecode"));
+        HEADER_KEYS.put(Field.SIDE, List.of(
+                "boardside", "side", "pcbside", "assemblyside", "mounting", "mountingtype", "mounttype", "mount",
+                "technology"));
+        HEADER_KEYS.put(Field.NOTE, List.of("notes", "note", "remarks", "remark", "purpose", "function"));
     }
 
     private static final Map<Field, String> FIELD_LABELS = new EnumMap<>(Field.class);
@@ -97,6 +112,9 @@ public class BomFileParser {
         FIELD_LABELS.put(Field.QUANTITY, "Quantity");
         FIELD_LABELS.put(Field.DESIGNATOR, "Designators");
         FIELD_LABELS.put(Field.FOOTPRINT, "Footprint");
+        FIELD_LABELS.put(Field.STOCK, "Stock code");
+        FIELD_LABELS.put(Field.SIDE, "Board side");
+        FIELD_LABELS.put(Field.NOTE, "Notes");
     }
 
     private static final Pattern DNP = Pattern.compile(
@@ -325,6 +343,9 @@ public class BomFileParser {
                 continue;
             }
             for (Map.Entry<Field, List<String>> e : HEADER_KEYS.entrySet()) {
+                if (e.getKey() == Field.STOCK && isStockQuantityHeader(h)) {
+                    continue; // "Stock qty" / "Stock available" is a count, not our item code
+                }
                 List<String> keys = e.getValue();
                 for (int k = 0; k < keys.size(); k++) {
                     String key = keys.get(k);
@@ -381,6 +402,13 @@ public class BomFileParser {
             result.warnings.add("No header row was recognised; read column 1 as the part name"
                     + (cols.containsKey(Field.QUANTITY) ? " and column 2 as the quantity." : "."));
         } else {
+            // "Item" / "#" columns holding line numbers 1, 2, 3 are not part names.
+            Integer nameCol = cols.get(Field.NAME);
+            if (nameCol != null && lineNumberColumn(grid.subList(headerIdx + 1, grid.size()), nameCol, cols.get(Field.QUANTITY))
+                    && (cols.containsKey(Field.PART) || cols.containsKey(Field.VALUE)
+                        || cols.containsKey(Field.DESCRIPTION) || cols.containsKey(Field.STOCK))) {
+                cols.remove(Field.NAME);
+            }
             List<String> header = grid.get(headerIdx).cells();
             for (Field f : Field.values()) {
                 Integer c = cols.get(f);
@@ -394,6 +422,8 @@ public class BomFileParser {
         int dnpSkipped = 0;
         int zeroSkipped = 0;
         boolean truncated = false;
+        boolean afterTotals = false;
+        Integer noteCol = cols.get(Field.NOTE);
 
         for (int i = headerIdx + 1; i < grid.size(); i++) {
             if (result.rows.size() >= MAX_ROWS) {
@@ -409,18 +439,27 @@ public class BomFileParser {
             row.value = cell(line, cols.get(Field.VALUE));
             row.footprint = cell(line, cols.get(Field.FOOTPRINT));
             row.designators = cell(line, cols.get(Field.DESIGNATOR));
+            row.stockCode = cell(line, cols.get(Field.STOCK));
+            row.side = cell(line, cols.get(Field.SIDE));
+            row.note = cell(line, noteCol);
 
-            if (blank(row.part) && blank(row.name) && blank(row.description) && blank(row.value)) {
-                continue; // empty / spacer row
+            if (blank(row.part) && blank(row.name) && blank(row.description) && blank(row.value)
+                    && blank(row.stockCode)) {
+                continue; // empty / spacer / section-title row
             }
             if (isRepeatedHeader(line, headerCells)) {
                 continue;
             }
-            String label = firstNonBlank(row.name, row.description);
+            String label = firstNonBlank(row.name, row.description, firstCell(line));
             if (blank(row.part) && label != null && label.toLowerCase(Locale.ROOT).matches("^(grand\\s*)?total\\b.*")) {
+                afterTotals = true;
                 continue; // totals row
             }
-            if (DNP.matcher(String.join(" ", line.cells())).find()) {
+            if (afterTotals && blank(row.designators) && blank(row.stockCode)) {
+                continue; // summary lines under the totals ("parts to buy: 2")
+            }
+            // A note such as "not fitted when the SMA socket is used" does not make a fitted line DNP.
+            if (DNP.matcher(joinExcept(line, noteCol)).find()) {
                 dnpSkipped++;
                 continue;
             }
@@ -473,7 +512,54 @@ public class BomFileParser {
         return nonEmpty > 0 && same == nonEmpty;
     }
 
-    private static boolean looksNumericColumn(List<Line> grid, int col) {
+    private static boolean isStockQuantityHeader(String h) {
+        return h.matches(".*(qty|quantity|quantities|avail|onhand|level|count|balance|instock|left).*")
+                || h.equals("stocks");
+    }
+
+    private static String firstCell(Line line) {
+        for (String c : line.cells()) {
+            if (!blank(c)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    private static String joinExcept(Line line, Integer skipCol) {
+        StringBuilder sb = new StringBuilder();
+        for (int c = 0; c < line.cells().size(); c++) {
+            if (skipCol == null || c != skipCol) {
+                sb.append(line.cells().get(c)).append(' ');
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Item-number column: on the part lines (those with a quantity) it holds 1, 2, 3 …
+     * Section titles and notes between them do not count, they have no quantity.
+     */
+    private static boolean lineNumberColumn(List<Line> grid, int col, Integer qtyCol) {
+        if (qtyCol == null) {
+            return looksNumericColumn(grid, col);
+        }
+        int seen = 0;
+        int numeric = 0;
+        for (int i = 0; i < Math.min(grid.size(), 200); i++) {
+            String v = cell(grid.get(i), col);
+            if (v == null || parseQuantity(cell(grid.get(i), qtyCol)) == null) {
+                continue;
+            }
+            seen++;
+            if (v.matches("\\d+(\\.\\d+)?")) {
+                numeric++;
+            }
+        }
+        return seen > 0 && numeric * 10 >= seen * 7;
+    }
+
+        private static boolean looksNumericColumn(List<Line> grid, int col) {
         int numeric = 0;
         int seen = 0;
         for (int i = 0; i < Math.min(grid.size(), 50); i++) {

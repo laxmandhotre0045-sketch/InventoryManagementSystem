@@ -25,6 +25,16 @@ const newRequestId = () => (globalThis.crypto?.randomUUID
   ? globalThis.crypto.randomUUID()
   : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 
+/** The chip under the picker: a stock-code match says so; a BUY line says why nothing is suggested. */
+const confLabel = (r) => {
+  if (!r.component && r.line.buy) return { label: 'BUY — not stocked', color: colors.textSecondary, bg: colors.canvas };
+  const c = CONF[r.confidence] || CONF.LOW;
+  if (r.line.matchType === 'STOCK_CODE' && r.component?.id === r.line.componentId) {
+    return { ...c, label: r.confidence === 'HIGH' ? `Stock code ${r.line.bomStockCode}` : `Stock code ${r.line.bomStockCode} · check` };
+  }
+  return c;
+};
+
 /** What the part is: type, value, package, part number — the reference designators only say where it goes. */
 const partText = (l) => [l.bomType, l.bomValue, l.bomPackage, l.bomPart, l.bomName && l.bomName !== l.bomValue ? l.bomName : null]
   .filter(Boolean).join(' · ');
@@ -282,6 +292,9 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
               <Typography sx={{ fontSize: '0.78rem', color: colors.textSecondary }}>
                 Excel / CSV is read by its columns. A photo, scan or PDF is read by OCR.
               </Typography>
+              <Typography sx={{ fontSize: '0.72rem', color: colors.textMuted, mt: 0.5 }}>
+                Best layout: Qty · Reference(s) · Part / value · Package · Board side · Stock (your item code, or BUY) · Notes
+              </Typography>
             </Box>
             {isPhoto && (
               <Alert severity="info" icon={<ScanText size={18} />} sx={{ py: 0 }}>
@@ -364,7 +377,7 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
             )}
             <Box sx={{ maxHeight: '55vh', overflowY: 'auto', border: `1px solid ${colors.border}`, borderRadius: 2 }}>
               {rows.map((r) => {
-                const c = CONF[r.confidence] || CONF.LOW;
+                const c = confLabel(r);
                 const bad = r.confirmed && (!r.component || short(r));
                 return (
                   <Box key={r.key} sx={{
@@ -385,6 +398,14 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                           <Chip size="small" label={r.line.bomPackage}
                             sx={{ height: 18, fontSize: '0.65rem', fontWeight: 600, bgcolor: colors.primarySoft, color: colors.primary }} />
                         )}
+                        {r.line.bomSide && (
+                          <Chip size="small" variant="outlined" label={r.line.bomSide} sx={{ height: 18, fontSize: '0.65rem' }} />
+                        )}
+                        {r.line.bomStockCode && (
+                          <Chip size="small" label={r.line.buy ? r.line.bomStockCode : `Stock ${r.line.bomStockCode}`}
+                            sx={{ height: 18, fontSize: '0.65rem', fontWeight: 700, fontFamily: 'ui-monospace, Consolas, monospace',
+                              bgcolor: r.line.buy ? colors.warningSoft : colors.successSoft, color: r.line.buy ? colors.warning : colors.success }} />
+                        )}
                       </Box>
                       <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mt: 0.25 }}>
                         {r.line.bomValue || r.line.bomPart || r.line.bomName || '—'}
@@ -395,6 +416,14 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                       <Typography sx={{ fontSize: '0.68rem', color: colors.textMuted }}>
                         Row {r.line.rowNumber}{r.line.designators ? ` · refs ${r.line.designators}` : ''}
                       </Typography>
+                      {r.line.bomNote && (
+                        <Typography title={r.line.bomNote} sx={{
+                          fontSize: '0.7rem', color: colors.textSecondary, fontStyle: 'italic', mt: 0.25,
+                          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                        }}>
+                          BOM note: {r.line.bomNote}
+                        </Typography>
+                      )}
                     </Box>
                     <Box sx={{ minWidth: 0, gridColumn: { xs: '2', md: 'auto' } }}>
                       <PartPicker value={r.component} suggestions={r.suggestions}
@@ -411,7 +440,7 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                         )}
                       </Box>
                       <PartDetails c={r.component} />
-                      {(r.component?.note || (r.line.note && r.component?.id === r.line.componentId)) && (
+                      {(r.component?.note || (r.line.note && (r.line.buy ? !r.component : r.component?.id === r.line.componentId))) && (
                         <Typography sx={{ fontSize: '0.7rem', color: colors.warning, mt: 0.25, display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
                           <TriangleAlert size={12} style={{ marginTop: 2, flex: 'none' }} /> {r.component?.note || r.line.note}
                         </Typography>

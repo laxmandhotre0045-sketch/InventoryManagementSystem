@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -75,18 +76,53 @@ public class BomCheckServiceImpl implements BomCheckService {
         List<BomRow> rows = mergeDuplicates(parsed.rows, resp.getWarnings());
 
         List<BomMatcher.Indexed> inventory = new ArrayList<>();
+        Map<String, BomMatcher.Indexed> byCode = new HashMap<>();
         for (ComponentItem c : componentRepository.findAll()) {
             if (c.getStatus() != ComponentStatus.ARCHIVED) {
-                inventory.add(new BomMatcher.Indexed(c));
+                BomMatcher.Indexed ix = new BomMatcher.Indexed(c);
+                inventory.add(ix);
+                if (c.getItemCode() != null && !c.getItemCode().isBlank()) {
+                    byCode.putIfAbsent(c.getItemCode().trim().toUpperCase(Locale.ROOT), ix);
+                }
             }
         }
+        int unknownCodes = 0;
 
         List<BomLineResult> lines = new ArrayList<>();
         List<BomMatcher.Match> matches = new ArrayList<>();
         for (BomRow row : rows) {
             BomMatcher.Line prepared = new BomMatcher.Line(row);
-            BomMatcher.Result result = BomMatcher.match(prepared, inventory);
+            String code = BomMatcher.blank(row.stockCode) ? null : row.stockCode.trim();
+            boolean buy = code != null && isBuyMarker(code);
+            BomMatcher.Indexed coded = code == null || buy ? null : byCode.get(code.toUpperCase(Locale.ROOT));
+            BomMatcher.Result result;
+            String codeNote = null;
+            if (buy) {
+                // The BOM itself says this part is not stocked: suggest nothing, take nothing.
+                result = new BomMatcher.Result(null, List.of());
+            } else if (coded != null) {
+                // Our own item code: that item is the part. Contradictions are shown, not hidden.
+                List<String> problems = BomMatcher.crossCheck(prepared, coded);
+                String note = problems.isEmpty() ? null : "Please check: " + String.join("; ", problems);
+                result = new BomMatcher.Result(new BomMatcher.Match(coded, "STOCK_CODE",
+                        problems.isEmpty() ? "HIGH" : "MEDIUM", 100, note), List.of());
+            } else {
+                result = BomMatcher.match(prepared, inventory);
+                if (code != null && !code.isEmpty()) {
+                    unknownCodes++;
+                    codeNote = "Stock code " + code + " is not in inventory — matched by value and package instead";
+                }
+            }
             BomLineResult described = describe(row, b, result);
+            described.setBomStockCode(code);
+            described.setBomSide(row.side);
+            described.setBomNote(row.note);
+            described.setBuy(buy);
+            if (buy) {
+                described.setNote("Marked " + code + " in the BOM — not in stock, nothing is taken");
+            } else if (codeNote != null) {
+                described.setNote(described.getNote() == null ? codeNote : codeNote + "; " + described.getNote());
+            }
             // Type and package identify the part; reference designators only say where it goes.
             described.setBomType(BomMatcher.kindLabel(prepared.kind));
             described.setBomPackage(BomMatcher.packageLabel(row.footprint, prepared.size));
@@ -94,6 +130,10 @@ public class BomCheckServiceImpl implements BomCheckService {
             matches.add(result.best());
         }
 
+        if (unknownCodes > 0) {
+            resp.getWarnings().add(unknownCodes + " stock code(s) in the BOM were not found in inventory; those lines "
+                    + "were matched by value and package instead.");
+        }
         allocate(lines, matches);
         noteEquipment(lines, rows);
 
@@ -118,6 +158,12 @@ public class BomCheckServiceImpl implements BomCheckService {
         resp.setPossibleMatchCount(possible);
         resp.setReadyToBuild(!lines.isEmpty() && partial == 0 && toOrder == 0 && verify == 0);
         return resp;
+    }
+
+    /** "BUY", "-", "N/A", "to order"… in the Stock column: the part is not stocked. */
+    static boolean isBuyMarker(String code) {
+        String c = code.trim().toLowerCase(Locale.ROOT);
+        return c.matches("[-–—]+|n/?a|none|nil|buy|to\\s*buy|order|to\\s*order|not\\s*in\\s*stock|purchase|new");
     }
 
     /** The BOM side of a line plus the matched component (stock allocation comes later). */
@@ -281,10 +327,11 @@ public class BomCheckServiceImpl implements BomCheckService {
         int duplicates = 0;
         for (BomRow r : rows) {
             String pk = BomMatcher.key(r.part);
-            String k = !pk.isEmpty()
+            String sc = BomMatcher.key(r.stockCode);
+            String k = (sc.isEmpty() ? "" : "s:" + sc + "|") + (!pk.isEmpty()
                     ? "p:" + pk
                     : "n:" + BomMatcher.key(r.name) + "|" + BomMatcher.key(r.value) + "|"
-                            + BomMatcher.key(r.footprint) + "|" + BomMatcher.key(r.description);
+                            + BomMatcher.key(r.footprint) + "|" + BomMatcher.key(r.description));
             BomRow existing = merged.get(k);
             if (existing == null) {
                 merged.put(k, r);

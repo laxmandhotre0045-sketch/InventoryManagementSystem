@@ -26,7 +26,7 @@ public class BomOcrService {
     static final String SYSTEM_PROMPT = """
             You read Bills of Materials (BOMs) for electronics: photos of printed or hand-written \
             parts lists, scanned sheets and PDF exports from EDA tools.
-            Return ONLY a JSON object: {"lines":[{"part":"","type":"","name":"","value":"","footprint":"","designators":"","quantity":1}],"notes":""}
+            Return ONLY a JSON object: {"lines":[{"part":"","type":"","name":"","value":"","footprint":"","designators":"","quantity":1,"stock":"","side":"","note":""}],"notes":""}
             One entry per BOM line, in the order they appear. Rules:
             - part: manufacturer part number / MPN / item code exactly as written (e.g. "LM358DR", "C0010"), else "".
             - name: the description / comment / component name (e.g. "Op-amp dual", "Resistor").
@@ -38,6 +38,9 @@ public class BomOcrService {
             - value: include the voltage / tolerance / dielectric written with it (e.g. "10uF 25V X7R").
             - designators: reference designators as written (e.g. "R1, R2, R5"), else "".
             - quantity: quantity per board as an integer; if missing, count the designators; if still unknown, 1.
+            - stock: when the BOM has a "Stock" / stock-code column, copy that cell exactly (e.g. "C0068", "BUY", "-"), else "".
+            - side: board side / mounting column as written (e.g. "Bottom (SMD)", "Top (through-hole)"), else "".
+            - note: the line's notes / remarks column as written, else "". Section titles are not lines.
             - Skip header rows, totals, and lines marked DNP / DNF / not fitted / do not populate.
             - Never invent parts: copy what is written. If a cell is unreadable, leave it "".
             - notes: anything the reader should double-check (unreadable rows, cut-off page), else "".
@@ -95,10 +98,13 @@ public class BomOcrService {
             r.footprint = text(l.path("footprint"));
             r.designators = text(l.path("designators"));
             r.description = text(l.path("type")); // "capacitor", "MOSFET" … helps the matcher pick the right kind
+            r.stockCode = blankToNull(text(l.path("stock")));
+            r.side = blankToNull(text(l.path("side")));
+            r.note = blankToNull(text(l.path("note")));
             int q = l.path("quantity").isNumber() ? l.path("quantity").asInt() : parseQty(text(l.path("quantity")));
             if (q <= 0) q = Math.max(1, designatorCount(r.designators));
             r.quantity = Math.min(q, 1_000_000);
-            if (r.part.isEmpty() && r.name.isEmpty() && r.value.isEmpty()) continue; // nothing to match on
+            if (r.part.isEmpty() && r.name.isEmpty() && r.value.isEmpty() && r.stockCode == null) continue; // nothing to match on
             out.rows.add(r);
         }
         if (out.rows.isEmpty()) {
@@ -130,6 +136,10 @@ public class BomOcrService {
             t = t.replaceFirst("^```[a-zA-Z]*\\s*", "").replaceFirst("```\\s*$", "");
         }
         return t;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     private static String text(JsonNode n) {

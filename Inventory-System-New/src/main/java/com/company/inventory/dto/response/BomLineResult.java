@@ -39,6 +39,15 @@ public class BomLineResult {
     @Schema(description = "Designators from the BOM", example = "R1, R2, R5")
     private String designators;
 
+    @Schema(description = "Our own stock item code given in the BOM's Stock column, or BUY / - when not stocked", example = "C0068")
+    private String bomStockCode;
+    @Schema(description = "Board side / mounting column from the BOM", example = "Bottom (SMD)")
+    private String bomSide;
+    @Schema(description = "Notes column from the BOM (shown only, not used for matching)", example = "relay driver")
+    private String bomNote;
+    @Schema(description = "True when the BOM marks the line BUY (not stocked): nothing is suggested from stock")
+    private boolean buy;
+
     @Schema(description = "Quantity needed for one board", example = "3")
     private int quantityPerBoard;
 

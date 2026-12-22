@@ -379,6 +379,69 @@ final class BomMatcher {
         return new Match(c, m.type, conf, s, note);
     }
 
+    // ================================================================== stock-code lines
+
+    /**
+     * The BOM names our own item code, so that item is the match. This only lists what in
+     * the BOM line contradicts the item's record — type, value, size, mounting, LED colour,
+     * capacitor voltage, or a near-miss part number (SMBJ24CA vs SMBJ24C) — so a typo in the
+     * code or a wrong inventory record is shown instead of silently trusted.
+     */
+    static List<String> crossCheck(Line l, Indexed c) {
+        List<String> out = new ArrayList<>();
+        if (!compatible(l.kind, c.kind)) {
+            out.add("BOM line is a " + kindLabel(l.kind).toLowerCase(Locale.ROOT) + ", stock item looks like a "
+                    + kindLabel(c.kind).toLowerCase(Locale.ROOT));
+        }
+        if (l.value != null && c.value != null && !ElectronicsText.sameValue(l.value, c.value)) {
+            out.add("Value differs — BOM says " + firstNonBlank(l.row.value, l.row.part, l.row.name)
+                    + ", stock item is " + firstNonBlank(c.c.getValue(), c.c.getComponentName()));
+        }
+        if (l.size != null && c.size != null && !l.size.equals(c.size)) {
+            out.add("Size differs — BOM needs " + l.size + ", stock item is " + c.size);
+        }
+        if (l.mounting != null && c.mounting != null && !l.mounting.equals(c.mounting)) {
+            out.add("BOM says " + describePackage(null, l.mounting) + ", stock item is recorded as "
+                    + describePackage(null, c.mounting));
+        }
+        if (l.color != null && c.color != null && !l.color.equals(c.color)
+                && (l.kind == Kind.LED || c.kind == Kind.LED)) {
+            out.add("Colour differs — BOM says " + l.color + ", stock item is " + c.color);
+        }
+        if (isCap(l, c) && l.voltage != null && c.voltage != null && c.voltage + 1e-9 < l.voltage) {
+            out.add("Voltage too low — BOM needs " + volts(l.voltage) + ", stock item is " + volts(c.voltage));
+        }
+        String near = nearMissPart(l, c);
+        if (near != null) {
+            out.add(near);
+        }
+        return out;
+    }
+
+    /** "SMBJ24CA" in the BOM, "SMBJ24C" in stock: one letter can be a different part. */
+    private static String nearMissPart(Line l, Indexed c) {
+        String stockText = key(join(c.c.getComponentName(), c.c.getValue(), c.c.getType(), c.c.getDescription()));
+        List<Part> stockParts = new ArrayList<>(c.parts);
+        stockParts.addAll(parts(c.c.getValue(), false));
+        List<Part> bomParts = new ArrayList<>(parts(l.row.part, false));
+        bomParts.addAll(parts(l.row.value, false));
+        for (Part p : bomParts) {
+            if (p.base || p.key.length() < 4 || stockText.contains(p.key)) {
+                continue;
+            }
+            for (Part t : stockParts) {
+                if (t.base || t.key.length() < 4 || t.key.startsWith(p.key)) {
+                    continue;
+                }
+                boolean sameCore = p.core != null && p.core.equals(t.core);
+                if (p.key.startsWith(t.key) || sameCore) {
+                    return "BOM asks for " + p.raw + ", stock item is " + t.raw + " — check they are the same part";
+                }
+            }
+        }
+        return null;
+    }
+
     private static String describePackage(String size, String mounting) {
         if (size != null) return size + " (SMD)";
         if ("THT".equals(mounting)) return "through-hole (THT)";
@@ -742,7 +805,10 @@ final class BomMatcher {
             String fp = row.footprint == null ? null : row.footprint.replace('_', ' ');
             this.size = ElectronicsText.sizeCode(join(fp, row.name, row.description, row.part));
             String fpMount = footprintMounting(row.footprint);
-            this.mounting = fpMount != null ? fpMount : ElectronicsText.mountingOf(join(text, fp));
+            // An explicit "Board side" column ("Bottom (SMD)", "Top (through-hole)") beats a guess from the text.
+            String sideMount = ElectronicsText.mountingOf(row.side);
+            this.mounting = fpMount != null ? fpMount
+                    : sideMount != null ? sideMount : ElectronicsText.mountingOf(join(text, fp));
             this.color = colorOf(join(text, row.footprint));
             this.dielectric = dielectricOf(text);
             Double v = null;
@@ -774,6 +840,9 @@ final class BomMatcher {
             }
         }
         Double v = ElectronicsText.siValue(valueField, false);
+        if (v == null) {
+            v = ElectronicsText.firstStrictSi(valueField); // "470Ω 0805", "100nF 50V 0805"
+        }
         if (v == null) {
             v = ElectronicsText.firstStrictSi(name);
         }
