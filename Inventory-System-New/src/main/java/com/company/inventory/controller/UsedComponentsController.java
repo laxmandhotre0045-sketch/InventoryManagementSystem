@@ -14,6 +14,10 @@ import com.company.inventory.dto.request.UseComponentRequest;
 import com.company.inventory.dto.response.ApiResponse;
 import com.company.inventory.dto.response.UsedComponentsResponse;
 import com.company.inventory.service.impl.UsedComponentsService;
+import com.company.inventory.service.impl.BomUsageService;
+import com.company.inventory.dto.request.BomUsageRequest;
+import com.company.inventory.dto.response.BomCheckResponse;
+import org.springframework.web.multipart.MultipartFile;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,5 +49,29 @@ public class UsedComponentsController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
                 e.getQuantity() + " × " + e.getComponentName() + " recorded as " + e.getReasonLabel().toLowerCase()
                         + " — " + e.getInStockNow() + " left in stock", e));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private BomUsageService bomUsage;
+
+    @Operation(summary = "Read a BOM (Excel / CSV, or a photo / PDF by OCR) and match every line to inventory — nothing changes")
+    @PostMapping(value = "/bom/extract", consumes = "multipart/form-data")
+    public ResponseEntity<ApiResponse<BomCheckResponse>> extractBom(@RequestParam("file") MultipartFile file,
+                                                                    @RequestParam(value = "boards", defaultValue = "1") int boards)
+            throws java.io.IOException {
+        BomCheckResponse r = bomUsage.extract(file, boards);
+        return ResponseEntity.ok(ApiResponse.success(r.getTotalLines() + " BOM line(s) read — check them before marking as used", r));
+    }
+
+    @Operation(summary = "Mark the verified BOM lines as used — all or nothing, stock goes down")
+    @PostMapping("/bom")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> recordBom(@Valid @RequestBody BomUsageRequest request,
+                                                                                 Authentication authentication) {
+        String username = authentication != null ? authentication.getName() : "SYSTEM";
+        java.util.Map<String, Object> out = bomUsage.record(request, username);
+        boolean replayed = Boolean.TRUE.equals(out.get("replayed"));
+        return ResponseEntity.status(replayed ? HttpStatus.OK : HttpStatus.CREATED).body(ApiResponse.success(replayed
+                ? out.get("batchNumber") + " was already recorded"
+                : out.get("batchNumber") + ": " + out.get("lineCount") + " line(s), " + out.get("totalQuantity") + " pcs marked as used", out));
     }
 }

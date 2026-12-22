@@ -6,7 +6,7 @@ import {
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import {
-  ArrowLeft, ArrowRightLeft, Boxes, FolderKanban, FolderOpen, History, IndianRupee, PackageCheck, PackageMinus,
+  ArrowLeft, ArrowRightLeft, FileSpreadsheet, Boxes, FolderKanban, FolderOpen, History, IndianRupee, PackageCheck, PackageMinus,
   PackagePlus, Plus, Receipt, ScanLine, Search, ShoppingCart, Trash2, Wallet,
 } from 'lucide-react';
 import {
@@ -24,6 +24,7 @@ import ComponentFormDialog from '../components/components/ComponentFormDialog';
 import InvoiceUploadDialog from '../components/purchases/InvoiceUploadDialog';
 import PurchaseDetailsDrawer from '../components/purchases/PurchaseDetailsDrawer';
 import UseComponentDialog from '../components/projects/UseComponentDialog';
+import BomUsageDialog from '../components/projects/BomUsageDialog';
 import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import { PageHeader, StatusBadge } from '../components/ui';
 import useDebouncedValue from '../hooks/useDebouncedValue';
@@ -329,6 +330,7 @@ const ProjectWorkspacePage = () => {
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   // { component } for a row's "Record used", {} for the header button (pick any component).
   const [useTarget, setUseTarget] = useState(null);
+  const [bomUseOpen, setBomUseOpen] = useState(false);
   const [usedRefresh, setUsedRefresh] = useState(0);
   const [transferRow, setTransferRow] = useState(null);
   const [entriesRow, setEntriesRow] = useState(null);
@@ -458,6 +460,9 @@ const ProjectWorkspacePage = () => {
                 </Button>
                 <Button variant="outlined" startIcon={<PackageMinus size={16} />} onClick={() => setUseTarget({})}>
                   Record used component
+                </Button>
+                <Button variant="outlined" startIcon={<FileSpreadsheet size={16} />} onClick={() => setBomUseOpen(true)}>
+                  Used from BOM
                 </Button>
                 <Button variant="contained" startIcon={<PackagePlus size={16} />} onClick={() => setAddOpen(true)}>
                   Add component
@@ -597,6 +602,8 @@ const ProjectWorkspacePage = () => {
         <>
           <AddComponentDialog open={addOpen} onClose={() => setAddOpen(false)} project={project} notify={notify}
             onAdded={(data, message) => { setAddOpen(false); setFolder(data); setKeyword(''); notify(message); }} />
+          <BomUsageDialog open={bomUseOpen} onClose={() => setBomUseOpen(false)} project={project}
+            onDone={(message) => { setBomUseOpen(false); notify(message); refreshAll(); }} />
           <UseComponentDialog open={!!useTarget} onClose={() => setUseTarget(null)} project={project}
             component={useTarget?.component || null}
             onDone={(message) => { setUseTarget(null); notify(message); refreshAll(); }} />

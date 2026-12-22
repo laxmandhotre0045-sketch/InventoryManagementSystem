@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Snackbar } from '@mui/material';
-import { ArrowLeft, PackageMinus } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, PackageMinus } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { P } from '../auth/permissions';
 import UsedComponentsPanel from '../components/projects/UsedComponentsPanel';
 import UseComponentDialog from '../components/projects/UseComponentDialog';
+import BomUsageDialog from '../components/projects/BomUsageDialog';
 import { PageHeader } from '../components/ui';
 
 /** Projects → Used components: every part used, broken or taken out for another reason, in any project or none. */
@@ -15,6 +16,7 @@ const UsedComponentsPage = () => {
   // Recording takes parts out of stock: same right the server asks for.
   const writeAccess = can(P.PROJECTS_EDIT);
   const [open, setOpen] = useState(false);
+  const [bomOpen, setBomOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
 
@@ -29,6 +31,11 @@ const UsedComponentsPage = () => {
           <>
             <Button variant="text" startIcon={<ArrowLeft size={16} />} onClick={() => navigate('/projects')}>Projects</Button>
             {writeAccess && (
+              <Button variant="outlined" startIcon={<FileSpreadsheet size={16} />} onClick={() => setBomOpen(true)}>
+                From a BOM
+              </Button>
+            )}
+            {writeAccess && (
               <Button variant="contained" startIcon={<PackageMinus size={16} />} onClick={() => setOpen(true)}>
                 Record used component
               </Button>
@@ -42,6 +49,11 @@ const UsedComponentsPage = () => {
       <UseComponentDialog
         open={open} onClose={() => setOpen(false)}
         onDone={(message) => { setOpen(false); setRefreshKey((k) => k + 1); setSnack({ open: true, message, severity: 'success' }); }}
+      />
+
+      <BomUsageDialog
+        open={bomOpen} onClose={() => setBomOpen(false)}
+        onDone={(message) => { setBomOpen(false); setRefreshKey((k) => k + 1); setSnack({ open: true, message, severity: 'success' }); }}
       />
 
       <Snackbar open={snack.open} autoHideDuration={4500} onClose={() => setSnack({ ...snack, open: false })}

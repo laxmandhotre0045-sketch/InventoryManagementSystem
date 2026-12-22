@@ -57,8 +57,13 @@ public class BomCheckServiceImpl implements BomCheckService {
     @Override
     @Transactional(readOnly = true)
     public BomCheckResponse check(byte[] content, String filename, int boards) {
+        return check(parser.parse(content, filename), filename, boards);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BomCheckResponse check(ParsedBom parsed, String filename, int boards) {
         int b = Math.max(1, Math.min(boards, MAX_BOARDS));
-        ParsedBom parsed = parser.parse(content, filename);
 
         BomCheckResponse resp = new BomCheckResponse();
         resp.setFileName(filename);

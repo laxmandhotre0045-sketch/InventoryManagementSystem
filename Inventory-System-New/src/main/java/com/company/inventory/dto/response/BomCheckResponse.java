@@ -16,6 +16,8 @@ import lombok.Data;
 public class BomCheckResponse {
 
     private String fileName;
+    @Schema(description = "How the lines were read: FILE (Excel / CSV columns) or OCR (photo / PDF read by AI)")
+    private String extraction = "FILE";
 
     @Schema(description = "Sheet the BOM was read from (Excel only)")
     private String sheetName;

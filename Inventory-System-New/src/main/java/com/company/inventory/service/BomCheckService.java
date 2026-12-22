@@ -15,4 +15,7 @@ public interface BomCheckService {
      * @param boards   how many boards will be built; every BOM quantity is multiplied by it
      */
     BomCheckResponse check(byte[] content, String filename, int boards);
+
+    /** Same check for rows already read some other way (e.g. OCR of a photo or PDF of the BOM). */
+    BomCheckResponse check(BomFileParser.ParsedBom parsed, String filename, int boards);
 }
