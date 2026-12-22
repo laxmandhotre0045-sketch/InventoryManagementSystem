@@ -151,12 +151,27 @@ public class BomCheckServiceImpl implements BomCheckService {
         line.setInStock(usable(c));
         line.setComponentInactive(inactive);
         line.setRackNo(c.getRackNo());
+        line.setShelfNo(c.getShelfNo());
+        line.setBinNo(c.getBinNo());
         line.setLocation(c.getLocation());
+        line.setDescription(c.getDescription());
+        line.setUnit(c.getUnit());
         line.setUnitPrice(c.getUnitPrice());
         for (BomMatcher.Match alt : result.alternatives()) {
             ComponentItem a = alt.target().c;
-            line.getAlternatives().add(new BomLineResult.Alternative(
-                    a.getId(), a.getComponentName(), usable(a), alt.confidence()));
+            BomLineResult.Alternative x = new BomLineResult.Alternative(a.getId(), a.getComponentName(), usable(a), alt.confidence());
+            x.setItemCode(a.getItemCode());
+            x.setCategory(a.getCategory() != null ? a.getCategory().getName() : null);
+            x.setType(a.getType());
+            x.setValue(a.getValue());
+            x.setDescription(a.getDescription());
+            x.setRackNo(a.getRackNo());
+            x.setShelfNo(a.getShelfNo());
+            x.setBinNo(a.getBinNo());
+            x.setLocation(a.getLocation());
+            x.setUnit(a.getUnit());
+            x.setNote(alt.note());
+            line.getAlternatives().add(x);
         }
         return line;
     }

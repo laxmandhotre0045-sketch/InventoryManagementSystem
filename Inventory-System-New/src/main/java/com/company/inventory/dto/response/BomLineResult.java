@@ -77,7 +77,12 @@ public class BomLineResult {
     private boolean componentInactive;
 
     private String rackNo;
+    private Integer shelfNo;
+    private Integer binNo;
     private String location;
+    @Schema(description = "The stock item's own description / specification")
+    private String description;
+    private String unit;
     private BigDecimal unitPrice;
 
     @Schema(description = "Why the match needs a look, e.g. a spelling or suffix difference, or where a missing part is",
@@ -96,5 +101,24 @@ public class BomLineResult {
         private String componentName;
         private Integer inStock;
         private String confidence;
+        // Full details, so the user can tell similar stock items apart before choosing.
+        private String itemCode;
+        private String category;
+        private String type;
+        private String value;
+        private String description;
+        private String rackNo;
+        private Integer shelfNo;
+        private Integer binNo;
+        private String location;
+        private String unit;
+        private String note;
+
+        public Alternative(Long componentId, String componentName, Integer inStock, String confidence) {
+            this.componentId = componentId;
+            this.componentName = componentName;
+            this.inStock = inStock;
+            this.confidence = confidence;
+        }
     }
 }

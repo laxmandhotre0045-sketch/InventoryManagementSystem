@@ -37,12 +37,17 @@ const toRow = (l, i) => {
   if (l.componentId) {
     options.push({
       id: l.componentId, componentName: l.componentName, itemCode: l.itemCode, quantity: l.inStock, confidence: l.confidence,
-      type: l.type, value: l.value,
+      category: l.category, type: l.type, value: l.value, description: l.description, rackNo: l.rackNo,
+      shelfNo: l.shelfNo, binNo: l.binNo, location: l.location, unit: l.unit, note: l.note,
     });
   }
   for (const a of l.alternatives || []) {
     if (!options.some((o) => o.id === a.componentId)) {
-      options.push({ id: a.componentId, componentName: a.componentName, quantity: a.inStock, confidence: a.confidence });
+      options.push({
+        id: a.componentId, componentName: a.componentName, itemCode: a.itemCode, quantity: a.inStock, confidence: a.confidence,
+        category: a.category, type: a.type, value: a.value, description: a.description, rackNo: a.rackNo,
+        shelfNo: a.shelfNo, binNo: a.binNo, location: a.location, unit: a.unit, note: a.note,
+      });
     }
   }
   return {
@@ -56,6 +61,42 @@ const toRow = (l, i) => {
     confirmed: false,
     confidence: l.componentId ? (l.confidence || 'LOW') : 'NONE',
   };
+};
+
+/** "Capacitor › SMD › 0.1uF" — where the stock item is filed. */
+const pathOf = (c) => [c.category || c.categoryName, c.type, c.value].filter(Boolean).join(' › ');
+/** "Y-S3-B2" (drawer) or the free-text location. */
+const whereOf = (c) => (c.rackNo
+  ? (c.shelfNo && c.binNo ? `${c.rackNo}-S${c.shelfNo}-B${c.binNo}` : `Rack ${c.rackNo}`)
+  : (c.location || null));
+
+/** Everything about the stock item chosen for a line, so a generic name like "0.1UF" can be told apart. */
+const PartDetails = ({ c }) => {
+  const [more, setMore] = useState(false);
+  if (!c) return null;
+  const desc = (c.description || '').trim();
+  const long = desc.length > 140;
+  return (
+    <Box sx={{ mt: 0.75, p: 1, borderRadius: 1.5, bgcolor: colors.canvas, border: `1px solid ${colors.border}` }}>
+      <Typography sx={{ fontSize: '0.72rem', color: colors.textSecondary }}>
+        {[pathOf(c), c.itemCode].filter(Boolean).join(' · ') || 'No category / type / value recorded'}
+      </Typography>
+      {desc ? (
+        <Typography sx={{ fontSize: '0.74rem', color: colors.textPrimary, mt: 0.25, whiteSpace: 'pre-line' }}>
+          {long && !more ? `${desc.slice(0, 140)}…` : desc}
+          {long && (
+            <Box component="span" onClick={() => setMore((v) => !v)}
+              sx={{ ml: 0.5, color: colors.primary, cursor: 'pointer', fontWeight: 600 }}>{more ? 'less' : 'more'}</Box>
+          )}
+        </Typography>
+      ) : (
+        <Typography sx={{ fontSize: '0.72rem', color: colors.textMuted, mt: 0.25, fontStyle: 'italic' }}>No description recorded for this item.</Typography>
+      )}
+      <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted, mt: 0.25 }}>
+        {[whereOf(c) && `at ${whereOf(c)}`, `${c.quantity ?? 0} ${c.unit || 'pcs'} in stock`].filter(Boolean).join(' · ')}
+      </Typography>
+    </Box>
+  );
 };
 
 /** Component chooser for one BOM line: the matcher's suggestions first, then a live search. */
@@ -91,8 +132,13 @@ const PartPicker = ({ value, suggestions, onChange }) => {
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap sx={{ fontSize: '0.82rem', fontWeight: 600 }}>{o.componentName}</Typography>
             <Typography noWrap sx={{ fontSize: '0.7rem', color: colors.textSecondary }}>
-              {[o.itemCode, `${o.quantity ?? 0} in stock`, o.confidence && CONF[o.confidence]?.label].filter(Boolean).join(' · ')}
+              {[pathOf(o), o.itemCode, `${o.quantity ?? 0} in stock`, whereOf(o), o.confidence && CONF[o.confidence]?.label].filter(Boolean).join(' · ')}
             </Typography>
+            {o.description && (
+              <Typography sx={{ fontSize: '0.7rem', color: colors.textMuted, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {o.description}
+              </Typography>
+            )}
           </Box>
         </li>
       )}
@@ -364,9 +410,10 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                           <Typography sx={{ fontSize: '0.7rem', color: colors.textSecondary }}>· stock: {r.component.type}</Typography>
                         )}
                       </Box>
-                      {r.line.note && r.component?.id === r.line.componentId && (
+                      <PartDetails c={r.component} />
+                      {(r.component?.note || (r.line.note && r.component?.id === r.line.componentId)) && (
                         <Typography sx={{ fontSize: '0.7rem', color: colors.warning, mt: 0.25, display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
-                          <TriangleAlert size={12} style={{ marginTop: 2, flex: 'none' }} /> {r.line.note}
+                          <TriangleAlert size={12} style={{ marginTop: 2, flex: 'none' }} /> {r.component?.note || r.line.note}
                         </Typography>
                       )}
                     </Box>
@@ -398,6 +445,11 @@ const BomUsageDialog = ({ open, onClose, onDone, project = null }) => {
                 <Box key={r.key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: '0.82rem', py: 0.5, borderBottom: `1px dashed ${colors.border}` }}>
                   <Box sx={{ minWidth: 0 }}>
                     <b>{r.component.componentName}</b>
+                    {(pathOf(r.component) || r.component.description) && (
+                      <Box sx={{ fontSize: '0.72rem', color: colors.textSecondary }}>
+                        {[pathOf(r.component), r.component.description && r.component.description.slice(0, 120)].filter(Boolean).join(' — ')}
+                      </Box>
+                    )}
                     <Box sx={{ fontSize: '0.72rem', color: colors.textMuted }}>BOM: {partText(r.line) || `row ${r.line.rowNumber}`}</Box>
                   </Box>
                   <Box sx={{ whiteSpace: 'nowrap' }}>{r.qty} pcs <Box component="span" sx={{ color: colors.textMuted }}>({(r.component.quantity ?? 0) - (Number(r.qty) || 0)} left)</Box></Box>
