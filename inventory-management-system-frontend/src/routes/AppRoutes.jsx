@@ -49,6 +49,7 @@ const ReservationsPage = lazy(() => import('../pages/ReservationsPage'));
 const KitsPage = lazy(() => import('../pages/KitsPage'));
 const ValuationPage = lazy(() => import('../pages/ValuationPage'));
 const SalesOrdersPage = lazy(() => import('../pages/SalesOrdersPage'));
+const InvoicesPage = lazy(() => import('../pages/InvoicesPage'));
 const ApprovalsPage = lazy(() => import('../pages/ApprovalsPage'));
 const FaultsPage = lazy(() => import('../pages/FaultsPage'));
 
@@ -241,6 +242,10 @@ const AppRoutes = () => {
         <Route
           path="sales-orders"
           element={<RoleRoute perm={P.SALES_VIEW}><Suspense fallback={<PageFallback />}><SalesOrdersPage /></Suspense></RoleRoute>}
+        />
+        <Route
+          path="invoices"
+          element={<RoleRoute perm={P.SALES_VIEW}><Suspense fallback={<PageFallback />}><InvoicesPage /></Suspense></RoleRoute>}
         />
         <Route
           path="approvals"

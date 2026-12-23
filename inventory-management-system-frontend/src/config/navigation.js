@@ -2,6 +2,7 @@ import {
   LayoutDashboard, Cpu, CircuitBoard, LayoutGrid, Boxes, FolderKanban, ShoppingCart, Store, BarChart3, Settings, Gem,
   Warehouse, BookOpenCheck, ScrollText, MapPinned, ClipboardList, Sparkles, ClipboardCheck, ShieldAlert, Undo2, FileSpreadsheet,
   CalendarClock, BookmarkCheck, Puzzle, Scale, ShoppingBag, Stamp,
+  ReceiptIndianRupee,
 } from 'lucide-react';
 import { P, SETTINGS_ACCESS } from '../auth/permissions';
 
@@ -34,6 +35,7 @@ export const SECTIONS = [
   {
     key: 'sales', title: 'Sales', items: [
       { label: 'Sales Orders', path: '/sales-orders', icon: ShoppingBag, perm: P.SALES_VIEW },
+      { label: 'Invoices & GST', path: '/invoices', icon: ReceiptIndianRupee, perm: P.SALES_VIEW },
     ],
   },
   {

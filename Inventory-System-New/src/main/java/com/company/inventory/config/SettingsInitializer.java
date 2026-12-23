@@ -40,6 +40,9 @@ public class SettingsInitializer implements CommandLineRunner {
             new Seed("company.phone", "+91 00000 00000", "COMPANY", "string", "Contact Phone"),
             new Seed("company.address", "", "COMPANY", "string", "Address"),
             new Seed("company.taxNumber", "", "COMPANY", "string", "GST / Tax Number"),
+            new Seed("company.state", "", "COMPANY", "string", "State (place of supply for GST)"),
+            new Seed("invoice.bankDetails", "", "COMPANY", "string", "Bank details printed on invoices"),
+            new Seed("invoice.terms", "Goods once sold will not be taken back. Interest at 18% p.a. on payments later than the due date.", "COMPANY", "string", "Invoice terms & conditions"),
             new Seed("company.website", "https://sensovibe.com", "COMPANY", "string", "Website"),
 
             // System Preferences
