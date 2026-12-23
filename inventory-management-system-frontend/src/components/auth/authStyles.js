@@ -3,6 +3,10 @@ import { colors } from '../../theme/tokens';
 
 export const APP_VERSION = 'v1.6.0';
 
+/** Brand navy and orange used by the sign-in page. */
+export const NAVY = '#0E2A5C';
+export const ORANGE = '#F47B20';
+
 const rise = keyframes`from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; }`;
 
 export const reduced = { '@media (prefers-reduced-motion: reduce)': { animation: 'none' } };
