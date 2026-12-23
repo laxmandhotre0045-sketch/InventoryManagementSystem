@@ -114,8 +114,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, api + "/approvals/purchase-orders/*/approve").hasAuthority(perm(Permission.PURCHASES_APPROVE))
                         .requestMatchers(HttpMethod.POST, api + "/approvals/*/decide").authenticated()
                         // ---- Sales (F23) -------------------------------------------------------------
-                        .requestMatchers(HttpMethod.GET, api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_VIEW))
-                        .requestMatchers(api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**").hasAuthority(perm(Permission.SALES_EDIT))
+                        .requestMatchers(HttpMethod.GET, api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**",
+                                api + "/invoices", api + "/invoices/**", api + "/gst/**").hasAuthority(perm(Permission.SALES_VIEW))
+                        .requestMatchers(api + "/customers", api + "/customers/**", api + "/sales-orders", api + "/sales-orders/**",
+                                api + "/invoices", api + "/invoices/**", api + "/gst/**").hasAuthority(perm(Permission.SALES_EDIT))
                         // ---- Reservations (F14) ----------------------------------------------------
                         .requestMatchers(HttpMethod.GET, api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.COMPONENTS_VIEW))
                         .requestMatchers(api + "/reservations", api + "/reservations/**").hasAuthority(perm(Permission.STOCK_ADJUST))

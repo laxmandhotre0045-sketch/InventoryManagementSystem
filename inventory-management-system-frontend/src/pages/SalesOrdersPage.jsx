@@ -7,7 +7,7 @@ import {
 import { keyframes } from '@mui/system';
 import {
   ShoppingBag, Users, Plus, Truck, CheckCircle2, XCircle, Pencil, Trash2, X, Search, CalendarClock, PackageCheck, IndianRupee, Phone,
-  MapPin, BookmarkCheck, AlertTriangle, Printer,
+  MapPin, BookmarkCheck, AlertTriangle, Printer, ReceiptIndianRupee,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RTooltip, CartesianGrid } from 'recharts';
 import {
@@ -370,6 +370,9 @@ const OrderDrawer = ({ id, version, canEdit, onClose, onEdit, onShip, onChanged,
                 onClick={() => confirmSalesOrder(o.id).then((r) => { setO(r); notify(r.status === 'PENDING' ? `${o.soNumber} sent for approval` : `${o.soNumber} confirmed — stock reserved`); onChanged(); }).catch((e) => notify(errText(e)))}>Confirm & reserve</Button>}
               {o.status === 'DRAFT' && <Button startIcon={<Pencil size={15} />} onClick={() => onEdit(o)}>Edit</Button>}
               {open && <Button variant="contained" color="success" startIcon={<Truck size={16} />} onClick={() => onShip(o)} disabled={!o.lines.some((l) => l.canShip > 0)}>Ship…</Button>}
+              {['CONFIRMED', 'PARTIAL', 'SHIPPED', 'CLOSED'].includes(o.status) && (
+                <Button variant="outlined" startIcon={<ReceiptIndianRupee size={16} />} onClick={() => navigate(`/invoices?order=${o.id}`)}>Raise invoice</Button>
+              )}
               <Box sx={{ flex: 1 }} />
               {o.status === 'DRAFT' && <Button color="error" startIcon={<Trash2 size={15} />} onClick={() => setAsk('delete')}>Delete</Button>}
               {o.status === 'PENDING' && <Button color="error" startIcon={<XCircle size={15} />} onClick={() => setAsk('cancel')}>Withdraw & cancel</Button>}
